@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP09 子 Agent · 交互式讲解</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6572; --border:#dfe3e8; --card:#fff;
+    --accent:#2563eb; --safe:#15803d; --confirm:#b45309; --deny:#b91c1c;
+    --safe-bg:#e9f7ef; --confirm-bg:#fdf3e2; --deny-bg:#fdeaea; --code-bg:#f2f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --fg:#e6e8eb; --muted:#98a2b3; --border:#272d36; --card:#151a21;
+      --accent:#7ea6ff; --safe:#5ed08b; --confirm:#f0b46a; --deny:#f2837f;
+      --safe-bg:#12251a; --confirm-bg:#2a2013; --deny-bg:#2a1717; --code-bg:#1b2129;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:1000px; margin:0 auto}
+  h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  h2{font-size:19px; margin:44px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border)}
+  h3{font-size:15px; margin:22px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted); font-size:13.5px; margin:0}
+  .lede{font-size:16px}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:.9em}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; margin:10px 0; line-height:1.6}
+  pre code{background:none; padding:0}
+  .c-com{color:var(--muted)}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:14px}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px; white-space:nowrap}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin:12px 0}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block; padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:1px}
+  .tag.safe{background:var(--safe-bg); color:var(--safe)}
+  .tag.confirm{background:var(--confirm-bg); color:var(--confirm)}
+  .tag.deny{background:var(--deny-bg); color:var(--deny)}
+  .note{border-left:3px solid var(--accent); padding:6px 14px; margin:14px 0; color:var(--muted); background:var(--code-bg); border-radius:0 6px 6px 0}
+  .warn{border-left:3px solid var(--deny); padding:6px 14px; margin:14px 0; background:var(--deny-bg); border-radius:0 6px 6px 0}
+  ul{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 6px}
+  .flow .box{background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5}
+  .flow .box b{display:block; margin-bottom:2px}
+  .flow .box.hot{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+  label{display:block; font-size:13px; color:var(--muted); margin:10px 0 4px}
+  input,select,textarea,button{font:inherit; color:inherit}
+  input[type=text],select,textarea{width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px}
+  textarea{font-family:ui-monospace,Consolas,monospace; font-size:13px; min-height:80px; resize:vertical}
+  button{cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:7px; padding:7px 13px; font-size:13.5px}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{color:#fff; filter:brightness(1.08)}
+  button.danger{border-color:var(--deny); color:var(--deny)}
+  button:disabled{opacity:.45; cursor:default}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+  .split{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px}
+  @media (max-width:880px){ .split{grid-template-columns:1fr} }
+
+  .ctx{border:1px solid var(--border); border-radius:9px; background:var(--card); overflow:hidden}
+  .ctx .head{padding:8px 12px; border-bottom:1px solid var(--border); font-size:12.5px; display:flex; justify-content:space-between; gap:8px; align-items:baseline}
+  .ctx .head b{font-size:13px}
+  .ctx .body{max-height:330px; overflow:auto}
+  .msg{display:grid; grid-template-columns:74px 1fr auto; gap:8px; padding:7px 12px; border-bottom:1px solid var(--border); font-size:12.5px; align-items:start}
+  .msg:last-child{border-bottom:none}
+  .msg .role{font-family:ui-monospace,Consolas,monospace; font-weight:600; color:var(--muted)}
+  .msg .content{display:block; white-space:pre-wrap; word-break:break-word; color:var(--muted); font-family:ui-monospace,Consolas,monospace; max-height:58px; overflow:hidden}
+  .msg .mk{font-size:11px; color:var(--muted); white-space:nowrap; text-align:right}
+  .msg.user .role{color:var(--accent)}
+  .msg.assistant .role{color:var(--safe)}
+  .msg.tool .role{color:var(--confirm)}
+  .msg.sub .role{color:var(--confirm)}
+  .msg.result{background:var(--safe-bg)}
+  .discard{padding:8px 12px; color:var(--deny); background:var(--deny-bg); font-size:12.5px; border-top:1px solid var(--border)}
+  .meter{height:8px; border-radius:4px; background:var(--code-bg); overflow:hidden; margin-top:6px}
+  .meter i{display:block; height:100%; background:var(--accent)}
+
+  .out{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; white-space:pre-wrap; word-break:break-word; min-height:52px; max-height:220px; overflow:auto}
+  .out.good{border-color:var(--safe); background:var(--safe-bg)}
+  .out.bad{border-color:var(--deny); background:var(--deny-bg)}
+  .verdict{margin-top:10px; border-radius:8px; padding:10px 12px; border:1px solid var(--border); font-size:13px; white-space:pre-wrap; display:none}
+  .verdict.allow{background:var(--safe-bg); border-color:var(--safe)}
+  .verdict.deny{background:var(--deny-bg); border-color:var(--deny)}
+
+  .tools{border:1px solid var(--border); border-radius:9px; overflow:hidden; margin:10px 0; font-size:12.5px}
+  .tools .t{display:grid; grid-template-columns:1.5fr 90px 1fr; gap:8px; padding:7px 12px; border-bottom:1px solid var(--border); align-items:center}
+  .tools .t:last-child{border-bottom:none}
+  .tools .nm{font-family:ui-monospace,Consolas,monospace; word-break:break-all}
+  .tools .why{color:var(--muted); font-size:12px}
+  .tools .t.ok{background:var(--safe-bg)}
+  .tools .t.off{opacity:.55}
+
+  .checks{display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted)}
+  .checks label{display:inline-flex; gap:5px; align-items:center; margin:6px 0 0}
+  .checks input{width:15px; height:15px; accent-color:var(--accent)}
+  .log{border:1px solid var(--border); border-radius:9px; background:var(--card); padding:4px 12px; font-size:12.5px; margin:10px 0; max-height:220px; overflow:auto}
+  .log .l{padding:6px 0; border-bottom:1px dashed var(--border); font-family:ui-monospace,Consolas,monospace; word-break:break-word}
+  .log .l:last-child{border-bottom:none}
+  .log .l.err{color:var(--deny)}
+  .log .l.ok{color:var(--safe)}
+  details{margin:10px 0; border:1px solid var(--border); border-radius:8px; padding:8px 12px; background:var(--card)}
+  summary{cursor:pointer; font-size:13.5px; color:var(--muted)}
+  .small{font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EP09 子 Agent：把活分出去，只留结论</h1>
+<p class="sub">单页讲解 · 对应提交 <code>7cbc6b5</code> · 代码：<code>subagent.py</code> / <code>agent.py</code></p>
+
+<p class="lede">“读 20 个文件告诉我怎么启动”——过程几万 token，结论一行。子 Agent 在自己的<strong>干净上下文</strong>里干完活，只把结论交回来。代价是：它看不到你和用户的对话，也拿不到父 Agent 的全部工具。</p>
+
+<h2>1. 四个决定</h2>
+
+<div class="flow">
+  <div class="box"><b>① 独立上下文</b>子会话里只有 system + 任务说明，没有主对话</div>
+  <div class="box hot"><b>② 两种角色</b><code>explore</code> 只拿 SAFE 工具；<code>worker</code> 能写、能跑命令</div>
+  <div class="box"><b>③ 只允许一层</b><code>MAX_DEPTH = 1</code>，子 Agent 不能再派</div>
+  <div class="box"><b>④ 并行只读</b><code>delegate_parallel</code> 固定 explore，最多 3 个</div>
+</div>
+
+<table>
+  <tr><th>决定</th><th>实现</th><th>原因</th></tr>
+  <tr><td>子 Agent 看不到主对话</td><td>新 <code>Session</code>，<code>messages</code> 只有 system + 任务</td><td>干净、便宜；任务说明必须写清楚</td></tr>
+  <tr><td>用工具集限权</td><td><code>Session(tools=…)</code>，<code>schemas()</code> 过滤说明书</td><td>看不到的工具，模型就不会选</td></tr>
+  <tr><td>还要在执行层再挡一次</td><td><code>handle_call(..., allowed=session.tools)</code></td><td>模型偶尔会编出没发给它的工具名</td></tr>
+  <tr><td>用 ContextVar 记“谁派的”</td><td><code>agent.CURRENT</code></td><td>并行子 Agent 跑在不同线程，全局变量会串</td></tr>
+  <tr><td>子 Agent 不落盘</td><td><code>persist=False</code>，结论截到 3000 字</td><td>子会话用完即弃，父上下文只留结论</td></tr>
+</table>
+
+<h2>2. 交互 A：两栏上下文，看出省在哪</h2>
+<p class="muted">
+点“派发任务”看一次完整的 delegate：主 Agent 只多了一条 tool 结果，子 Agent 的上下文跑完即弃。下面的字符数按“字符 ÷ 2”粗估 token（真实数字来自 API 的 <code>usage</code>）。
+</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <button class="primary" id="btnRunExplore">派发：explore（读文件要结论）</button>
+    <button id="btnRunWorker">派发：worker（写文件）</button>
+    <button id="btnResetCtx">重置</button>
+  </div>
+  <div class="split" style="margin-top:12px">
+    <div>
+      <div class="ctx">
+        <div class="head"><b>主 Agent 上下文</b><span class="muted" id="mainMeta">5 条</span></div>
+        <div class="body" id="mainCtx"></div>
+      </div>
+      <div class="meter"><i id="mainBar" style="width:0%"></i></div>
+      <div class="muted small" id="mainEst">≈ 0 token</div>
+    </div>
+    <div>
+      <div class="ctx">
+        <div class="head"><b>子 Agent 上下文</b><span class="muted" id="subMeta">未创建</span></div>
+        <div class="body" id="subCtx"><div class="msg"><span class="role">—</span><span class="muted">（还没有子 Agent）</span><span></span></div></div>
+      </div>
+      <div class="meter"><i id="subBar" style="width:0%"></i></div>
+      <div class="muted small" id="subEst">≈ 0 token</div>
+    </div>
+  </div>
+  <div class="out" id="ctxOut" style="margin-top:12px">（点上面按钮开始）</div>
+</div>
+
+<div class="note">
+子会话的 system 固定为 <code>SUB_SYSTEM</code>（“你看不到主 Agent 和用户之前的对话…”），所以它<strong>也看不到 AGENTS.md 和技能目录</strong>。父 Agent 交过去的只有那段 task 文本——这也是为什么 <code>delegate</code> 的说明里强调“task 里要写清目标、范围和交回格式”。
+</div>
+<h2>3. 交互 B：工具集是从风险表推算的</h2>
+<p class="muted">
+<code>toolset(kind)</code> 先去掉 <code>NEVER_FOR_SUB</code>（派生、定时任务），再对 <code>explore</code> 过滤出 <code>TOOL_RISK == SAFE</code>。所以这不是一份手写白名单——EP03 登记为只读的、EP08 在 <code>safe_tools</code> 点名的 MCP 工具，都会自动出现在 explore 的清单里。
+</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <label class="checks" style="margin:0">
+      <span style="margin-right:10px">查看：</span>
+      <label><input type="radio" name="kind" value="explore" checked> explore</label>
+      <label><input type="radio" name="kind" value="worker"> worker</label>
+    </label>
+    <label class="checks" style="margin:0">
+      <label><input type="checkbox" id="mcpOn"> 已接入 MCP（safe_tools: now）</label>
+    </label>
+  </div>
+  <div class="tools" id="toolTable"></div>
+  <div class="muted small" id="toolSummary"></div>
+</div>
+
+<pre><code>MAX_DEPTH = 1
+SUB_MAX_STEPS = 15
+MAX_PARALLEL = 3
+RESULT_LIMIT = 3000
+
+<span class="c-com"># 这些工具子 Agent 永远拿不到：派生、定时任务都只能由主 Agent 做</span>
+NEVER_FOR_SUB = {
+    "delegate", "delegate_parallel",
+    "schedule_task", "cancel_task", "list_tasks",
+}
+
+def toolset(kind: str) -&gt; set[str]:
+    """explore：只拿只读工具；worker：除了派生和定时之外的全部工具。"""
+    names = set(TOOLS) - NEVER_FOR_SUB
+    if kind == "explore":
+        names = {n for n in names if TOOL_RISK.get(n) is Risk.SAFE}
+    return names</code></pre>
+
+<div class="note">
+注意 <code>fetch_url</code> 是 CONFIRM，所以 <strong>explore 上不了网</strong>。只读 ≠ SAFE：能不能并行派出去，取决于 EP03 的风险登记，而不是工具名字听起来像不像“查询”。
+</div>
+
+<h2>4. 交互 C：两道闸门，缺一不可</h2>
+<p class="muted">
+第一道是“说明书里没有它”：<code>schemas()</code> 只发允许的工具。<br>
+第二道是“发都发了也不能用”：<code>handle_call(..., allowed=session.tools)</code> 在执行层再挡一次。点下面的场景看两道的效果。
+</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <button class="primary" id="gateRead">explore 请求 read_file</button>
+    <button id="gateWrite">explore 请求 write_file（模型幻觉）</button>
+    <button id="gateMain">主 Agent 请求 write_file</button>
+    <button id="gateReset">重置</button>
+  </div>
+  <div class="split" style="margin-top:10px">
+    <div>
+      <label style="margin-top:0">发给模型的工具（<code>session.schemas()</code>）</label>
+      <div class="out" id="gateSchemas" style="max-height:120px">（还没选择场景）</div>
+    </div>
+    <div>
+      <label style="margin-top:0">执行层结果（<code>handle_call</code>）</label>
+      <div class="out" id="gateResult" style="max-height:120px">（还没选择场景）</div>
+    </div>
+  </div>
+  <div class="verdict" id="gateVerdict"></div>
+</div>
+
+<pre><code>class Session:
+    def __init__(self, name, ask=None, persist=True, tools=None,
+                 system: str | None = None, depth: int = 0):
+        ...
+        self.tools = set(tools) if tools is not None else None
+        self.depth = depth
+        self.messages[0] = {"role": "system", "content": system or build_system()}
+
+    def schemas(self) -&gt; list[dict]:
+        all_ = get_schemas()
+        if self.tools is None:
+            return all_
+        return [s for s in all_ if s["function"]["name"] in self.tools]
+
+def handle_call(call, perms, allowed=None) -&gt; str:
+    name = call.function.name
+    if allowed is not None and name not in allowed:
+        <span class="c-com"># 模型偶尔会编出一个没发给它的工具名；能不能用由执行层说了算</span>
+        return f"Error: 当前不能使用工具 {name}"
+    ...</code></pre>
+
+<h2>5. 交互 D：层数与并行上限</h2>
+<p class="muted">这一节的限制都写死在常量里。点按钮看各自返回什么——注意 <code>delegate</code> 永远返回字符串，不会抛异常给主循环。</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <button class="primary" id="limDepth">子 Agent 再派子 Agent</button>
+    <button id="limFour">并行 4 个任务</button>
+    <button id="limEmpty">并行空列表</button>
+    <button id="limOk">并行 2 个调查</button>
+  </div>
+  <div class="log" id="limLog"><div class="l muted">（还没触发）</div></div>
+</div>
+
+<pre><code>def _current():
+    from .agent import CURRENT
+
+    ctx = CURRENT.get()
+    if ctx is None:
+        raise RuntimeError("delegate 只能在一次 run() 里调用")
+    parent, client, model, log = ctx
+    if parent.depth &gt;= MAX_DEPTH:
+        raise RuntimeError(f"子 Agent 不能再派子 Agent（最多 {MAX_DEPTH} 层）")
+    return parent, client, model, log
+
+def delegate_parallel(tasks: list[str]) -&gt; str:
+    ...
+    if not tasks:
+        return "Error: tasks 不能为空"
+    if len(tasks) &gt; MAX_PARALLEL:
+        return f"Error: 一次最多 {MAX_PARALLEL} 个子 Agent，你给了 {len(tasks)} 个"
+    with ThreadPoolExecutor(MAX_PARALLEL) as pool:
+        futures = [pool.submit(_spawn, t, "explore", parent, client, model, log, i + 1)
+                   for i, t in enumerate(tasks)]
+        return "\n\n".join(f.result() for f in futures)</code></pre>
+
+<p>并行路径<strong>没有 <code>kind</code> 参数</strong>，写操作不可能被并行派出去。结论按任务提交顺序拼接（<code>f.result()</code> 按列表顺序取），不是完成顺序；一个子 Agent 卡住，其余都等它。</p>
+
+<h2>6. 核心代码：派出与回收</h2>
+
+<pre><code>def _spawn(task, kind, parent, client, model, log, idx=None) -&gt; str:
+    from .agent import Session, run   <span class="c-com"># 延迟导入，避免循环引用</span>
+
+    tag = f"子Agent{'' if idx is None else idx}"
+    sub = Session(
+        f"{parent.name}/{tag}",
+        ask=parent.perms.ask,     <span class="c-com"># 子 Agent 不会比派它的那个 Agent 权限更大</span>
+        persist=False,            <span class="c-com"># 用完即弃，不落盘</span>
+        tools=toolset(kind),
+        system=SUB_SYSTEM,
+        depth=parent.depth + 1,
+    )
+    try:
+        result = run(sub, task, client, model,
+                     log=lambda m: log(f"  [{tag}] {m}"),
+                     max_steps=SUB_MAX_STEPS)
+    except Exception as e:
+        return f"[{tag} 出错] {type(e).__name__}: {e}"
+    if len(result) &gt; RESULT_LIMIT:
+        result = result[:RESULT_LIMIT] + "\n...（子 Agent 的结论过长，已截断）"
+    return f"[{tag} 的结论]\n{result}"</code></pre>
+
+<h3>为什么是 ContextVar 而不是全局变量</h3>
+<pre><code>CURRENT = contextvars.ContextVar("current_run", default=None)
+
+def run(session, user_input, client, model=MODEL, log=print, max_steps=MAX_STEPS):
+    token = CURRENT.set((session, client, model, log))
+    try:
+        return _loop(session, user_input, client, model, log, max_steps)
+    finally:
+        CURRENT.reset(token)</code></pre>
+
+<p>并行子 Agent 在多个线程里同时 `run()`，而工具内部需要知道“是谁派的我、用哪个 client、日志往哪写”。线程各自有独立的上下文变量，才不会读到别人的父会话；<code>finally</code> 里的 <code>reset</code> 保证嵌套调用结束后回到上一层。</p>
+
+<h2>7. 这版真实的边界</h2>
+<div class="warn">
+<ul>
+  <li><strong>并行路径没有被真正测到</strong>：测试只验证了空列表和超限，没有实际并发跑满 3 个子 Agent；“三个并行子 Agent 跑在不同线程”目前靠设计而非测试保证。</li>
+  <li><strong>explore 能力很窄</strong>：只有 <code>read_file</code> / <code>list_dir</code> / <code>load_skill</code>（+ 被点名的 MCP 工具），没有 grep、上不了网；大项目里找东西会很慢。</li>
+  <li><strong>并行是“同时开始、全部结束才返回”</strong>：一个卡住全等，没有中途汇报、没有取消。</li>
+  <li><strong>确认请求来自子 Agent</strong>：参数是真的，但发起者是一个你看不到上下文的 Agent；只有日志前缀 <code>[子Agent]</code> 能分辨，确认界面本身不标注来源。</li>
+  <li><strong><code>always_allowed</code> 不共享</strong>：每个 <code>Session</code> 新建自己的 <code>PermissionManager</code>；父会话按过的 <code>a</code> 不让子 Agent 免确认，反之亦然。</li>
+  <li><strong>子 Agent 看不到 AGENTS.md 与技能目录</strong>：<code>system=SUB_SYSTEM</code> 覆盖了 <code>build_system()</code>；它拿着 <code>load_skill</code> 却不知道有哪些技能。</li>
+  <li><strong>成本不透明</strong>：子 Agent 用了多少 token，主 Agent 和用户都看不到。</li>
+  <li><strong>结论 3000 字符截断</strong>：超长结论丢后半段，也没有“请分段汇报”的协议。</li>
+  <li><strong>worker 没有并行路径</strong>：写操作只能串行，这是刻意取舍。</li>
+  <li><strong>层数限制只看 <code>parent.depth</code></strong>：如果有人绕过 <code>_current()</code>、直接手搓 <code>Session(depth=0)</code> 再调 <code>delegate</code>，限制就失效了——它防的是模型，不是代码。</li>
+</ul>
+</div>
+
+<h2>8. 验证</h2>
+<p><code>uv run pytest -q</code> → 41 passed（前八集 35 + 子 Agent 6）。测试用脚本化假客户端回放对话：结论只回传不夹带 5000 字符原文；子 Agent 首个请求只有 system + 任务两条；explore 硬请求 <code>write_file</code> 被执行层拒绝；<code>depth=1</code> 时不能再派；并行空列表与超过 3 个都被拒绝；工具集包含/排除正确；<code>run()</code> 之外调用 <code>delegate</code> 返回 Error。</p>
+
+</main>
+<script>
+/* ===================== 通用 ===================== */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s);
+const MAIN_SYSTEM = '你是主 Agent：能使用工具的助手，在用户当前目录下完成任务…（build_system 的输出）';
+const SUB_SYSTEM_TEXT = '你是一个子 Agent，被主 Agent 派来完成一件具体的事。你看不到主 Agent 和用户之前的对话，只能根据下面的任务说明行动。完成后用简洁的文字汇报结论…';
+
+/* ===================== 2. 两栏上下文 ===================== */
+let mainMsgs = [];
+let subMsgs = [];
+let subDiscarded = false;
+
+function resetCtx() {
+  mainMsgs = [{ role: 'system', content: MAIN_SYSTEM }];
+  subMsgs = [];
+  subDiscarded = false;
+  $('ctxOut').className = 'out';
+  $('ctxOut').textContent = '（点上面按钮开始）';
+  renderCtx();
+}
+
+function renderMsgs(boxId, msgs, prefix) {
+  const box = $(boxId);
+  box.innerHTML = '';
+  if (!msgs.length) {
+    box.innerHTML = '<div class="msg"><span class="role">—</span><span class="muted">（空）</span><span></span></div>';
+    return;
+  }
+  for (const m of msgs) {
+    const row = document.createElement('div');
+    row.className = 'msg ' + m.role + (m.result ? ' result' : '');
+    const role = document.createElement('span');
+    role.className = 'role';
+    role.textContent = m.role;
+    const c = document.createElement('code');
+    c.className = 'content';
+    c.textContent = m.content;
+    const mk = document.createElement('span');
+    mk.className = 'mk';
+    mk.textContent = m.mk || (m.content ? m.content.length + ' 字符' : '');
+    row.append(role, c, mk);
+    box.appendChild(row);
+  }
+  if (prefix === 'sub' && subDiscarded) {
+    const d = document.createElement('div');
+    d.className = 'discard';
+    d.textContent = '会话结束：persist=False，整个子上下文被丢弃，只有结论回到主 Agent。';
+    box.appendChild(d);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function tokenEst(msgs) {
+  const chars = msgs.reduce((n, m) => n + (m.content ? m.content.length : 0), 0);
+  return Math.round(chars / 2);
+}
+
+function renderCtx() {
+  renderMsgs('mainCtx', mainMsgs, 'main');
+  renderMsgs('subCtx', subMsgs, 'sub');
+  const mt = tokenEst(mainMsgs);
+  const st = tokenEst(subMsgs);
+  $('mainMeta').textContent = mainMsgs.length + ' 条';
+  $('subMeta').textContent = subDiscarded ? subMsgs.length + ' 条（已丢弃）' : (subMsgs.length ? subMsgs.length + ' 条' : '未创建');
+  const max = Math.max(mt, st, 1);
+  $('mainBar').style.width = (mt / max * 100) + '%';
+  $('subBar').style.width = (st / max * 100) + '%';
+  $('mainEst').textContent = `≈ ${mt} token（估算）`;
+  $('subEst').textContent = subDiscarded
+    ? `≈ ${st} token 已丢弃，不进主上下文`
+    : `≈ ${st} token（估算）`;
+}
+
+function runDelegate(kind) {
+  resetCtx();
+  const task = kind === 'explore'
+    ? '读 big.txt，告诉我它有多少个字符。只回结论。'
+    : '把 todo.md 里已完成的条目删掉。完成后告诉我改了什么。';
+
+  mainMsgs.push({ role: 'user', content: 'big.txt 多长？' });
+  mainMsgs.push({
+    role: 'assistant',
+    content: `delegate(task="…", kind="${kind}")`,
+    mk: 'tool_calls',
+  });
+
+  subMsgs = [
+    { role: 'system', content: SUB_SYSTEM_TEXT + '（SUB_SYSTEM，没有 AGENTS.md / 技能目录）', mk: 'system' },
+    { role: 'user', content: task, mk: 'task' },
+  ];
+
+  if (kind === 'explore') {
+    subMsgs.push({ role: 'assistant', content: 'read_file({"path": "big.txt"})', mk: 'tool_call' });
+    subMsgs.push({ role: 'tool', content: 'x'.repeat(5000), mk: '5,000 字符 → 截断为 4000' });
+    subMsgs.push({ role: 'assistant', content: 'big.txt 有 5000 个字符。', mk: '结论' });
+
+    mainMsgs.push({ role: 'tool', content: '[子Agent 的结论]\nbig.txt 有 5000 个字符。', result: true, mk: '3000 字上限内' });
+    mainMsgs.push({ role: 'assistant', content: '子 Agent 说文件有 5000 个字符。' });
+    $('ctxOut').className = 'out good';
+    $('ctxOut').textContent = '主上下文只多了 1 条 tool 结果（结论）。5000 字符的原文和两次模型往返都留在子会话里，随 persist=False 丢弃。';
+  } else {
+    subMsgs.push({ role: 'assistant', content: 'write_file({"path": "todo.md", …})', mk: 'tool_call' });
+    subMsgs.push({
+      role: 'assistant',
+      content: '⚠️ 第 3 关人工确认：write_file → 用户在聊天/终端回复 y（子 Agent 的确认请求直接发给用户）',
+      mk: 'ask()',
+    });
+    subMsgs.push({ role: 'tool', content: '已写入 todo.md（31 字符）', mk: '副作用' });
+    subMsgs.push({ role: 'assistant', content: '已删除 todo.md 里 3 条已完成条目。', mk: '结论' });
+
+    mainMsgs.push({ role: 'tool', content: '[子Agent 的结论]\n已删除 todo.md 里 3 条已完成条目。', result: true, mk: '3000 字上限内' });
+    mainMsgs.push({ role: 'assistant', content: '子 Agent 完成了修改，并说明删了 3 条。' });
+    $('ctxOut').className = 'out good';
+    $('ctxOut').textContent = 'worker 能写，但 write_file 是 CONFIRM：确认请求通过 ask=parent.perms.ask 直接发给你。副作用发生在子会话里，结论回到主上下文。';
+  }
+  subDiscarded = true;
+  renderCtx();
+}
+
+$('btnRunExplore').addEventListener('click', () => runDelegate('explore'));
+$('btnRunWorker').addEventListener('click', () => runDelegate('worker'));
+$('btnResetCtx').addEventListener('click', resetCtx);
+
+/* ===================== 3. 工具集 ===================== */
+const BASE_TOOLS = [
+  { n: 'read_file', r: 'safe' },
+  { n: 'list_dir', r: 'safe' },
+  { n: 'load_skill', r: 'safe' },
+  { n: 'write_file', r: 'confirm' },
+  { n: 'run_shell', r: 'confirm' },
+  { n: 'fetch_url', r: 'confirm' },
+  { n: 'list_tasks', r: 'safe' },
+  { n: 'schedule_task', r: 'confirm' },
+  { n: 'cancel_task', r: 'confirm' },
+  { n: 'delegate', r: 'safe' },
+  { n: 'delegate_parallel', r: 'safe' },
+];
+const NEVER = new Set(['delegate', 'delegate_parallel', 'schedule_task', 'cancel_task', 'list_tasks']);
+
+function currentTools() {
+  const list = BASE_TOOLS.slice();
+  if ($('mcpOn').checked) {
+    list.push({ n: 'mcp__demo__now', r: 'safe' });
+    list.push({ n: 'mcp__demo__word_count', r: 'confirm' });
+  }
+  return list;
+}
+
+function renderToolTable() {
+  const kind = document.querySelector('input[name="kind"]:checked').value;
+  const box = $('toolTable');
+  box.innerHTML = '';
+  const allowed = [];
+  for (const t of currentTools()) {
+    let reason;
+    let ok;
+    if (NEVER.has(t.n)) { ok = false; reason = 'NEVER_FOR_SUB'; }
+    else if (kind === 'explore' && t.r !== 'safe') { ok = false; reason = 'explore 只要 SAFE'; }
+    else { ok = true; reason = kind === 'explore' ? 'SAFE' : 'worker 可用'; }
+    if (ok) allowed.push(t.n);
+    const row = document.createElement('div');
+    row.className = 't ' + (ok ? 'ok' : 'off');
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = t.n;
+    const risk = document.createElement('span');
+    risk.className = 'tag ' + (t.r === 'safe' ? 'safe' : 'confirm');
+    risk.textContent = t.r.toUpperCase();
+    const why = document.createElement('div');
+    why.className = 'why';
+    why.textContent = ok ? '✓ ' + reason : '✗ ' + reason;
+    row.append(nm, risk, why);
+    box.appendChild(row);
+  }
+  $('toolSummary').textContent =
+    `toolset("${kind}") = ${allowed.length} 个：${allowed.join(', ')}` +
+    (kind === 'explore' ? '\n（fetch_url 是 CONFIRM，所以 explore 上不了网；MCP 里未点名 safe_tools 的工具也不在。）' : '');
+}
+
+for (const r of document.querySelectorAll('input[name="kind"]')) {
+  r.addEventListener('change', renderToolTable);
+}
+$('mcpOn').addEventListener('change', renderToolTable);
+
+/* ===================== 4. 两道闸门 ===================== */
+const EXPLORE_TOOLS = ['read_file', 'list_dir', 'load_skill'];
+
+function gateSet(schemas, result, verdict, cls) {
+  $('gateSchemas').className = 'out';
+  $('gateSchemas').textContent = schemas;
+  $('gateResult').className = 'out ' + cls;
+  $('gateResult').textContent = result;
+  $('gateVerdict').style.display = 'block';
+  $('gateVerdict').className = 'verdict ' + cls;
+  $('gateVerdict').textContent = verdict;
+}
+
+function gateRead() {
+  gateSet(
+    JSON.stringify(EXPLORE_TOOLS),
+    'execute("read_file", {"path": "big.txt"}) → "xxxxx…"（SAFE 直接放行）',
+    '两道都通过：工具在说明书里，执行层也允许。',
+    'allow'
+  );
+}
+
+function gateWrite() {
+  gateSet(
+    JSON.stringify(EXPLORE_TOOLS) + '\n（这个列表里没有写工具——模型连它的说明书都看不到）',
+    'Error: 当前不能使用工具 write_file',
+    '第一道失效（模型还是编出了名字），第二道在 handle_call 拦住：allowed=session.tools。',
+    'deny'
+  );
+}
+
+function gateMain() {
+  gateSet(
+    'get_schemas() → 全部工具（主 Agent 的 tools = None，不过滤）',
+    'perms.check("write_file", …) → CONFIRM → ask(...) → 等用户 y/n',
+    '主 Agent 没有工具清单限制，但写文件仍然要人确认——限权靠“工具集”，副作用靠“权限闸门”，两者不能互相替代。',
+    'allow'
+  );
+}
+
+$('gateRead').addEventListener('click', gateRead);
+$('gateWrite').addEventListener('click', gateWrite);
+$('gateMain').addEventListener('click', gateMain);
+$('gateReset').addEventListener('click', () => {
+  $('gateSchemas').className = 'out';
+  $('gateSchemas').textContent = '（还没选择场景）';
+  $('gateResult').className = 'out';
+  $('gateResult').textContent = '（还没选择场景）';
+  $('gateVerdict').style.display = 'none';
+});
+
+/* ===================== 5. 限制 ===================== */
+function limLog(text, kind) {
+  const box = $('limLog');
+  const first = box.querySelector('.muted');
+  if (first) box.innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'l ' + (kind || '');
+  d.textContent = text;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+$('limDepth').addEventListener('click', () => {
+  limLog('delegate("再派一层") → Error: 子 Agent 不能再派子 Agent（最多 1 层）', 'err');
+});
+$('limFour').addEventListener('click', () => {
+  limLog('delegate_parallel(["a","b","c","d"]) → Error: 一次最多 3 个子 Agent，你给了 4 个', 'err');
+});
+$('limEmpty').addEventListener('click', () => {
+  limLog('delegate_parallel([]) → Error: tasks 不能为空', 'err');
+});
+$('limOk').addEventListener('click', () => {
+  limLog('[子Agent1 的结论]\nREADME 里写了启动命令：uv run agent-from-zero', 'ok');
+  limLog('[子Agent2 的结论]\nsrc/ 下共 8 个模块，入口是 agent.py', 'ok');
+  limLog('两者都在 ThreadPoolExecutor(3) 里以 explore 运行；返回顺序 = 任务提交顺序，不是完成顺序。', '');
+});
+
+/* ===================== 初始化 ===================== */
+resetCtx();
+renderToolTable();
+</script>
+</body>
+</html>

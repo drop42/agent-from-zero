@@ -104,14 +104,23 @@ AGENTS.md                         # 本文件
 docs/01-agent-minimal-loop.md     # 教程原文（EP01：最小 Agent 循环）
 docs/02-agent-tools.md            # 教程原文（EP02：工具系统）
 docs/03-agent-permissions.md      # 教程原文（EP03：权限）
+docs/03-agent-permissions-flow.html # 单页交互讲解（EP03：权限闸门）
 docs/04-agent-context.md          # 教程原文（EP04：上下文管理）
+docs/04-agent-context-flow.html   # 单页交互讲解（EP04：三层上下文）
 docs/05-agent-skills.md           # 教程原文（EP05：技能）
+docs/05-agent-skills-flow.html    # 单页交互讲解（EP05：技能目录）
 docs/06-agent-channels.md         # 教程原文（EP06：聊天渠道）
+docs/06-agent-channels-flow.html  # 单页交互讲解（EP06：聊天确认）
 docs/07-agent-scheduler.md        # 教程原文（EP07：定时任务与心跳）
+docs/07-agent-scheduler-flow.html # 单页交互讲解（EP07：任务与心跳）
 docs/08-agent-mcp.md              # 教程原文（EP08：MCP）
+docs/08-agent-mcp-flow.html       # 单页交互讲解（EP08：MCP 客户端）
 docs/09-agent-subagents.md        # 教程原文（EP09：子 Agent）
+docs/09-agent-subagents-flow.html # 单页交互讲解（EP09：子 Agent）
 docs/10-agent-planning.md         # 教程原文（EP10：计划）
+docs/10-agent-planning-flow.html  # 单页交互讲解（EP10：计划）
 docs/11-agent-memory.md           # 教程原文（EP11：记忆）
+docs/11-agent-memory-flow.html    # 单页交互讲解（EP11：记忆）
 ```
 
 - 可直接导入的代码放在 `src/agent_from_zero/` 下，新增模块即新增文件；`src` 不需也不应加入 `sys.path` 手工处理。

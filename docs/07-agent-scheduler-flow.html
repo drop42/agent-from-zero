@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP07 定时任务与心跳 · 交互式讲解</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6572; --border:#dfe3e8; --card:#fff;
+    --accent:#2563eb; --safe:#15803d; --confirm:#b45309; --deny:#b91c1c;
+    --safe-bg:#e9f7ef; --confirm-bg:#fdf3e2; --deny-bg:#fdeaea; --code-bg:#f2f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --fg:#e6e8eb; --muted:#98a2b3; --border:#272d36; --card:#151a21;
+      --accent:#7ea6ff; --safe:#5ed08b; --confirm:#f0b46a; --deny:#f2837f;
+      --safe-bg:#12251a; --confirm-bg:#2a2013; --deny-bg:#2a1717; --code-bg:#1b2129;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:1000px; margin:0 auto}
+  h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  h2{font-size:19px; margin:44px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border)}
+  h3{font-size:15px; margin:22px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted); font-size:13.5px; margin:0}
+  .lede{font-size:16px}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:.9em}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; margin:10px 0; line-height:1.6}
+  pre code{background:none; padding:0}
+  .c-com{color:var(--muted)}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:14px}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px; white-space:nowrap}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin:12px 0}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block; padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:1px}
+  .tag.safe{background:var(--safe-bg); color:var(--safe)}
+  .tag.confirm{background:var(--confirm-bg); color:var(--confirm)}
+  .tag.deny{background:var(--deny-bg); color:var(--deny)}
+  .note{border-left:3px solid var(--accent); padding:6px 14px; margin:14px 0; color:var(--muted); background:var(--code-bg); border-radius:0 6px 6px 0}
+  .warn{border-left:3px solid var(--deny); padding:6px 14px; margin:14px 0; background:var(--deny-bg); border-radius:0 6px 6px 0}
+  ul{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 6px}
+  .flow .box{background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5}
+  .flow .box b{display:block; margin-bottom:2px}
+  .flow .box.hot{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+  label{display:block; font-size:13px; color:var(--muted); margin:10px 0 4px}
+  input,select,textarea,button{font:inherit; color:inherit}
+  input[type=text],input[type=datetime-local],select{width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px}
+  textarea{width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px; font-family:ui-monospace,Consolas,monospace; font-size:13px; min-height:90px}
+  button{cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:7px; padding:7px 13px; font-size:13.5px}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{color:#fff; filter:brightness(1.08)}
+  button.danger{border-color:var(--deny); color:var(--deny)}
+  button:disabled{opacity:.45; cursor:default}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+  .split{display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:16px}
+  @media (max-width:880px){ .split{grid-template-columns:1fr} }
+  .clock{font-family:ui-monospace,Consolas,monospace; font-size:22px; font-weight:600; letter-spacing:.5px}
+  .tasks{border:1px solid var(--border); border-radius:9px; overflow:hidden; margin:10px 0; font-size:12.5px}
+  .task{display:grid; grid-template-columns:64px 1fr auto; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border); align-items:start}
+  .task:last-child{border-bottom:none}
+  .task .id{font-family:ui-monospace,Consolas,monospace; color:var(--muted)}
+  .task .sp{font-family:ui-monospace,Consolas,monospace}
+  .task .nx{color:var(--muted); font-size:12px}
+  .task .pr{color:var(--muted); margin-top:2px}
+  .json{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; white-space:pre; overflow:auto; max-height:220px; margin:8px 0}
+  .out{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; white-space:pre-wrap; word-break:break-word; min-height:52px; max-height:260px; overflow:auto}
+  .out.good{border-color:var(--safe); background:var(--safe-bg)}
+  .out.bad{border-color:var(--deny); background:var(--deny-bg)}
+  .verdict{margin-top:10px; border-radius:8px; padding:10px 12px; border:1px solid var(--border); font-size:13px; white-space:pre-wrap; display:none}
+  .verdict.allow{background:var(--safe-bg); border-color:var(--safe)}
+  .verdict.deny{background:var(--deny-bg); border-color:var(--deny)}
+  .sent{border:1px solid var(--border); border-radius:9px; background:var(--card); margin:10px 0; max-height:200px; overflow:auto}
+  .sent .m{padding:8px 12px; border-bottom:1px solid var(--border); font-size:12.5px; white-space:pre-wrap}
+  .sent .m:last-child{border-bottom:none}
+  .sent .m .who{font-size:11px; color:var(--muted); display:block}
+  .log{border:1px solid var(--border); border-radius:9px; background:var(--card); margin:10px 0; max-height:210px; overflow:auto; padding:4px 12px; font-size:12.5px}
+  .log .l{padding:5px 0; border-bottom:1px dashed var(--border); display:flex; gap:8px}
+  .log .l:last-child{border-bottom:none}
+  .log .t{color:var(--muted); font-family:ui-monospace,Consolas,monospace; font-size:11.5px; white-space:nowrap}
+  .chip{display:inline-block; background:var(--code-bg); border:1px solid var(--border); border-radius:999px; padding:1px 9px; font-size:11.5px; margin:2px 4px 2px 0; font-family:ui-monospace,Consolas,monospace}
+  .checks{display:flex; gap:12px; flex-wrap:wrap; font-size:13px; color:var(--muted)}
+  .checks label{display:inline-flex; gap:5px; align-items:center; margin:6px 0 0}
+  .checks input{width:15px; height:15px; accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EP07 定时任务与心跳：让 Agent 主动找你</h1>
+<p class="sub">单页讲解 · 对应提交 <code>fc40f7f</code> · 代码：<code>scheduler.py</code> / <code>bot.py</code> / <code>permissions.py</code></p>
+
+<p class="lede">前六集的 Agent 都是被动的：你问，它答。定时任务把主动权交出去——到点自己醒、自己干活、把结果推给你。代价是<strong>确认的人不在场</strong>，所以这一集真正的内容是四个决定：预授权、不补跑、先落盘再执行、没事不打扰。</p>
+
+<h2>1. 四个设计决定</h2>
+
+<div class="flow">
+  <div class="box"><b>① 预授权</b>创建任务时就选定允许的工具，执行时只放行这些</div>
+  <div class="box hot"><b>② 错过不补跑</b>从“现在”算下一次，停机 5 小时只跑一次</div>
+  <div class="box"><b>③ 先记后跑</b><code>mark_started</code> 在执行前落盘，崩了也不重跑</div>
+  <div class="box"><b>④ 心跳静默</b>回复严格等于 <code>HEARTBEAT_OK</code> 才不打扰</div>
+</div>
+
+<table>
+  <tr><th>问题</th><th>决定</th><th>原因</th></tr>
+  <tr><td>没人按 y 了，工具调用怎么办</td><td><code>make_task_ask</code> 只放行创建时预授权的工具，其余一律拒绝</td><td>无人值守时“默认拒绝”是唯一安全的默认值</td></tr>
+  <tr><td>停机期间错过的 5 次要不要补</td><td>不补，<code>mark_started</code> 从当前时间重算</td><td>补跑会在启动瞬间雪崩，且迟到 5 小时的结果没有意义</td></tr>
+  <tr><td>任务执行到一半崩了</td><td>执行<strong>前</strong>写入下一次时间</td><td>宁可漏跑一次，也不要反复重跑同一个任务</td></tr>
+  <tr><td>例行检查没事也要一条条发吗</td><td>严格等于 <code>HEARTBEAT_OK</code> 才静默</td><td>宽容匹配会漏掉真正的异常；宁可多打扰一次</td></tr>
+</table>
+
+<h2>2. 交互控制台：任务、时钟与到期执行</h2>
+<p class="muted">右侧的时钟可以推进。任务到点后点“运行到期任务”，会按 <code>run_due_tasks</code> 的顺序：<code>mark_started</code> → 独立 <code>Session</code>（不落盘）→ <code>run()</code> → 心跳判断 → 发送。所有时间规则、校验、静默判断都按源码复刻。</p>
+
+<div class="split">
+  <div class="card">
+    <label for="spec">时间规则 spec</label>
+    <input type="text" id="spec" value="every 1h" placeholder="every 30m / every 2h / daily 09:00">
+
+    <label for="prompt">到点要执行的要求 prompt</label>
+    <textarea id="prompt">检查磁盘剩余空间，异常就告诉我</textarea>
+
+    <label for="kind">类型 kind</label>
+    <select id="kind">
+      <option value="task">task（普通任务）</option>
+      <option value="heartbeat">heartbeat（例行检查，没事不打扰）</option>
+    </select>
+
+    <label>预授权 allow（只有 fetch_url / write_file 能预授权）</label>
+    <div class="checks" id="allowBox">
+      <label><input type="checkbox" value="fetch_url" checked> fetch_url</label>
+      <label><input type="checkbox" value="write_file"> write_file</label>
+      <label><input type="checkbox" value="run_shell"> run_shell</label>
+      <label><input type="checkbox" value="schedule_task"> schedule_task</label>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="addBtn">创建任务</button>
+      <button id="cancelLast">取消最后一个</button>
+    </div>
+    <div class="out" id="addOut" style="margin-top:10px">（还没有创建任务）</div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-top:0">
+      <div class="row" style="margin:0">
+        <div>
+          <div class="muted" style="font-size:12px">演示时钟（本地时间，无时区）</div>
+          <div class="clock" id="clock">2026-10-28 08:00:00</div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="plus10m">+10 分钟</button>
+        <button id="plus1h">+1 小时</button>
+        <button id="plus5h">+5 小时（模拟停机）</button>
+        <button class="primary" id="runDue">运行到期任务</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label style="margin-top:0">心跳任务本次的模型回复</label>
+      <select id="hbReply">
+        <option value="HEARTBEAT_OK">HEARTBEAT_OK（严格相等 → 静默）</option>
+        <option value="HEARTBEAT_OK，一切正常">HEARTBEAT_OK，一切正常（≠ → 会发送）</option>
+        <option value="磁盘剩余空间不足 5%">磁盘剩余空间不足 5%（会发送）</option>
+      </select>
+      <div class="muted" style="font-size:12.5px;margin-top:6px">静默判断是 <code>reply.strip() == "HEARTBEAT_OK"</code>，多一个字都算“有事”。</div>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <label style="margin-top:0">任务列表</label>
+  <div class="tasks" id="taskList"><div class="task"><span class="id">—</span><span class="muted">（还没有任务）</span><span></span></div></div>
+  <label>tasks.json（<code>$NAMI_STATE_DIR/tasks.json</code>，工作区之外）</label>
+  <div class="json" id="jsonBox">[]</div>
+  <label>已发送到聊天的消息</label>
+  <div class="sent" id="sentBox"><div class="m muted">（暂无）</div></div>
+  <label>执行日志</label>
+  <div class="log" id="execLog"></div>
+  <div class="row"><button id="resetDemo">重置控制台</button></div>
+</div>
+
+<h2>3. 交互：时间规则 <code>next_run</code></h2>
+<p class="muted">只支持两种写法：<code>every 30m</code>（m/h，最小 5 分钟）与 <code>daily 09:00</code>。改改看错误提示。</p>
+
+<div class="split">
+  <div class="card">
+    <label for="tspec">spec</label>
+    <input type="text" id="tspec" value="daily 09:00">
+    <label for="tbase">从这一刻算起</label>
+    <input type="datetime-local" id="tbase" value="2026-10-28T10:00">
+    <div class="row">
+      <button class="primary" id="calcBtn">计算 next_run</button>
+    </div>
+    <div class="out" id="calcOut" style="margin-top:10px">（还没计算）</div>
+  </div>
+  <div class="card">
+    <label style="margin-top:0">试这些</label>
+    <div class="row" style="margin-top:0" id="specPresets"></div>
+    <pre style="margin-top:14px"><code>def next_run(spec: str, after: datetime) -&gt; datetime:
+    spec = spec.strip().lower()
+    m = re.fullmatch(r"every\s+(\d+)\s*([mh])", spec)
+    if m:
+        n = int(m[1])
+        delta = timedelta(minutes=n) if m[2] == "m" else timedelta(hours=n)
+        if delta &lt; MIN_INTERVAL:            <span class="c-com"># 5 分钟</span>
+            raise ValueError(f"间隔不能小于 {MIN_INTERVAL}")
+        return after + delta
+    m = re.fullmatch(r"daily\s+(\d{1,2}):(\d{2})", spec)
+    if m:
+        h, mi = int(m[1]), int(m[2])
+        if h &gt; 23 or mi &gt; 59:
+            raise ValueError("时间不合法")
+        t = after.replace(hour=h, minute=mi, second=0, microsecond=0)
+        return t if t &gt; after else t + timedelta(days=1)
+    raise ValueError(f"看不懂的时间规则：{spec!r}，支持 every 30m / every 2h / daily 09:00")</code></pre>
+  </div>
+</div>
+
+<div class="note">
+<code>daily 09:00</code> 的行为细节：<code>after</code> 正好是 09:00 时，<code>t &gt; after</code> 为假，于是排到<strong>明天</strong>——即“下一次”永远严格在未来。<code>every 1m</code> 不是“不支持”，而是撞上了 <code>MIN_INTERVAL = 5 分钟</code> 的下限。
+</div>
+
+<h2>4. 交互：无人值守的权限表</h2>
+<p class="muted">执行任务时 <code>ask</code> 被换成 <code>make_task_ask(task)</code>：预授权过的返回 <code>y</code>，其余返回 <code>n</code> 加原因。<code>SAFE</code> 工具本来就不问人，所以照常放行。</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <div style="flex:2 1 220px">
+      <label style="margin-top:0" for="ptool">任务里模型想调用</label>
+      <select id="ptool">
+        <option value="fetch_url">fetch_url（CONFIRM）</option>
+        <option value="write_file">write_file（CONFIRM）</option>
+        <option value="run_shell">run_shell（CONFIRM）</option>
+        <option value="schedule_task">schedule_task（CONFIRM）</option>
+        <option value="read_file">read_file（SAFE）</option>
+        <option value="list_tasks">list_tasks（SAFE）</option>
+      </select>
+    </div>
+    <div style="flex:2 1 240px">
+      <label style="margin-top:0">该任务创建时预授权了</label>
+      <div class="checks" id="pauthBox">
+        <label><input type="checkbox" value="fetch_url" checked> fetch_url</label>
+        <label><input type="checkbox" value="write_file"> write_file</label>
+      </div>
+    </div>
+    <button class="primary" id="pcheckBtn" style="align-self:flex-end">执行 perms.check</button>
+  </div>
+  <div class="verdict" id="pverdict"></div>
+  <div class="muted" style="font-size:12.5px;margin-top:10px">
+    源码里还有一条：<code>PREAUTHORIZABLE = {"fetch_url", "write_file"}</code>。创建任务时如果 allow 里出现 <code>run_shell</code> 或 <code>schedule_task</code>，<code>Scheduler.add()</code> 直接 <code>ValueError</code>——上面控制台创建任务时勾选它们就能看到。
+  </div>
+</div>
+
+<h2>5. 代码：任务存取与“不补跑”</h2>
+
+<pre><code>MIN_INTERVAL = timedelta(minutes=5)
+MAX_TASKS = 20
+PREAUTHORIZABLE = {"fetch_url", "write_file"}   <span class="c-com"># run_shell 不能预授权</span>
+
+def _save(self) -&gt; None:
+    self.path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = self.path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(self.tasks, ensure_ascii=False, indent=2), "utf-8")
+    tmp.replace(self.path)                      <span class="c-com"># 原子替换：写一半崩溃也不会留下坏文件</span>
+
+def due(self) -&gt; list[dict]:
+    now = self.now()
+    return [t for t in self.tasks if datetime.fromisoformat(t["next_run"]) &lt;= now]
+
+def mark_started(self, task: dict) -&gt; None:
+    <span class="c-com"># 从"现在"算下一次，而不是从原定时间算：停机期间错过的不补跑</span>
+    task["next_run"] = next_run(task["spec"], self.now()).isoformat(timespec="seconds")
+    self._save()</code></pre>
+
+<p><code>add()</code> 里还有两条约束：任务数上限 20（全局，不分聊天）；<code>set(allow) - PREAUTHORIZABLE</code> 非空就报错。任务 id 取 <code>uuid4().hex[:6]</code>，<code>next_run</code> 用 <code>isoformat(timespec="seconds")</code> 存字符串。</p>
+
+<h3>无人值守的 ask</h3>
+<pre><code>def make_task_ask(task: dict):
+    allowed = set(task.get("allow", []))
+
+    def ask(name, args):
+        if name in allowed:
+            return "y", ""
+        return "n", "这是无人值守的定时任务，该操作没有被预授权"
+
+    return ask</code></pre>
+
+<h3>给模型的输入：标明“无人值守”</h3>
+<pre><code>HEARTBEAT_OK = "HEARTBEAT_OK"
+
+def task_input(task: dict) -&gt; str:
+    head = f"[定时任务 {task['id']}，无人值守，需要确认的操作会被拒绝]\n"
+    if task["kind"] == "heartbeat":
+        return head + HEARTBEAT_PROMPT + task["prompt"]
+    return head + task["prompt"]</code></pre>
+
+<h3>给模型的工具：<code>schedule_task</code></h3>
+<pre><code>def schedule_task(spec: str, prompt: str, kind: str = "task", allow: str = "") -&gt; str:
+    if CURRENT["chat_id"] is None:
+        return "Error: 只能在消息渠道里创建定时任务"
+    allow_set = {a.strip() for a in allow.split(",") if a.strip()}
+    try:
+        t = get_scheduler().add(spec, prompt, CURRENT["chat_id"], allow_set, kind)
+    except ValueError as e:
+        return f"Error: {e}"
+    return f"已创建任务 {t['id']}，下次执行：{t['next_run']}"</code></pre>
+<h2>6. 代码：接入 bot 与心跳</h2>
+
+<pre><code><span class="c-com"># bot.py</span>
+POLL_TIMEOUT = int(os.environ.get("TG_POLL_TIMEOUT", 10))  <span class="c-com"># 给调度器留出检查的机会</span>
+
+def run_due_tasks(tg, client) -&gt; None:
+    sched = scheduler.get_scheduler()
+    for task in sched.due():
+        sched.mark_started(task)      <span class="c-com"># 先记下一次，再执行：任务崩了也不会反复重跑</span>
+        s = Session(f"task-{task['id']}", ask=scheduler.make_task_ask(task), persist=False)
+        try:
+            reply = run(s, scheduler.task_input(task), client)
+        except Exception as e:
+            reply = f"[定时任务出错] {type(e).__name__}: {e}"
+        if task["kind"] == "heartbeat" and reply.strip() == scheduler.HEARTBEAT_OK:
+            print(f"[心跳] {task['id']} 无事")
+            continue
+        tg.send(task["chat_id"], f"⏰ 任务 {task['id']}\n{reply}")</code></pre>
+
+<p>主循环里，<code>run_due_tasks</code> 放在处理完一批消息之后：<strong>消息和任务在同一个线程里轮流执行</strong>。所以 <code>TG_POLL_TIMEOUT</code>（默认 10 秒）既是长轮询挂起时间，也是调度精度的一层上限——一个跑 20 步的任务会推迟其他任务和消息。</p>
+
+<h3>为什么 <code>CURRENT</code> 必须在 finally 里清空</h3>
+<pre><code><span class="c-com"># handle_message</span>
+scheduler.CURRENT["chat_id"] = chat_id   <span class="c-com"># schedule_task 需要知道结果发给谁</span>
+try:
+    reply = run(s, text, client, log=...)
+except Exception as e:
+    s.messages[:] = backup
+    reply = f"[出错，本轮已撤销] {type(e).__name__}: {e}"
+finally:
+    scheduler.CURRENT["chat_id"] = None   <span class="c-com"># 定时任务运行时它必须是空的</span></code></pre>
+
+<p><code>schedule_task</code> 的第一行就是 <code>if CURRENT["chat_id"] is None: return "Error: 只能在消息渠道里创建定时任务"</code>。这挡住了“任务创建任务”：定时任务运行时没有聊天上下文，脚本化的模型即使想递归建任务也只能拿到 Error。</p>
+
+<h3>聊天的 /tasks 不走模型</h3>
+<pre><code>if text.strip() == "/tasks":
+    # 答案确定的事不需要模型，也不该花 token
+    tg.send(chat_id, scheduler.format_tasks(
+        [t for t in scheduler.get_scheduler().tasks if t["chat_id"] == chat_id]))
+    return</code></pre>
+
+<h2>7. 为什么心跳值得单独算一笔账</h2>
+<p>如果每 30 分钟发一条“一切正常”，一周就是 336 条——你会关掉通知，然后错过真正的那一条。所以心跳任务要求模型在<strong>无事时只回复 <code>HEARTBEAT_OK</code></strong>，<code>run_due_tasks</code> 用<strong>严格相等</strong>判断后跳过发送。上面控制台里的下拉框就是这条规则：多一个字（“HEARTBEAT_OK，一切正常”）都会被当成有事发出去。</p>
+
+<p>这是刻意的取舍：宽容匹配（比如 <code>startswith</code>）能少发几条，但一旦模型把“HEARTBEAT_OK，但磁盘写满了”也当成静默，你就永远收不到那条最该收的消息。</p>
+
+<h2>8. 这版真实的边界</h2>
+<div class="warn">
+<ul>
+  <li><strong>预授权 = 无人监督的执行权</strong>：<code>write_file</code> 预授权后，任务可以在你睡觉时改工作区文件；<code>fetch_url</code> + <code>write_file</code> 组合还意味着抓回来的内容可以驱动写入（潜在地被网页里的提示词影响）。</li>
+  <li><strong><code>run_due_tasks</code> 的调度层异常没有兜底</strong>：<code>run()</code> 被 <code>try</code> 包住，但 <code>sched.due()</code>、<code>mark_started()</code>（写盘）、<code>Session()</code> 都在 <code>try</code> 之外；<code>tasks.json</code> 损坏或磁盘写失败会直接冒出主循环。<code>get_scheduler()</code> 首次读取就 <code>json.loads</code>，损坏即崩。</li>
+  <li><strong>先落盘再执行 = 崩溃即漏跑</strong>：执行前已把下次时间推到未来，任务跑到一半进程被杀，这一次就再也不会发生。</li>
+  <li><strong>没有时区</strong>：<code>datetime.now()</code> 取本地朴素时间，<code>next_run</code> 存无时区 ISO 字符串；机器换时区或夏令时会整体偏移。</li>
+  <li><strong>没有抖动</strong>：多个 <code>daily 09:00</code> 的任务会在同一秒一起醒来，串行执行，越排越晚。</li>
+  <li><strong>多进程 = 重复执行</strong>：<code>tasks.json</code> 没有锁/租约，起两个 bot 就会把同一任务跑两遍（EP06 的 409 只挡住同一 token 双 <code>getUpdates</code>，挡不住两个 token）。</li>
+  <li><strong>任务会话不落盘</strong>（<code>persist=False</code>）：每次执行都是全新上下文，任务之间没有记忆，也查不到历史。</li>
+  <li><strong>任务文件在工作区之外，但不是沙箱</strong>：文件工具碰不到 <code>~/.nami-agent/tasks.json</code>，但 <code>run_shell</code> 不受此限制（虽然它不能预授权）。</li>
+  <li><strong>删除接口留了后门</strong>：<code>remove(task_id, chat_id=None)</code> 传 None 时不校验归属；<code>cancel_task</code> 有传 <code>CURRENT</code>，但调度器 API 本身允许全局删。</li>
+  <li><strong>每聊天没有配额</strong>：<code>MAX_TASKS = 20</code> 是全局上限，一个人能占满所有名额。</li>
+  <li><strong><code>format_tasks</code> 把 prompt 截到 40 字符</strong>，任务多了以后只能靠 id 前缀区分。</li>
+</ul>
+</div>
+
+<h2>9. 验证</h2>
+<p><code>uv run pytest -q</code> → 29 passed（权限 6 + 上下文 5 + 技能 6 + 渠道 5 + 调度 7）。调度测试覆盖：两种时间规则与三种非法输入、停机 5 小时只到期一次、<code>mark_started</code> 后下一次 = 14:05、预授权只认 allow 列表、<code>run_shell</code> 与 <code>schedule_task</code> 被拒、20 个任务上限、按 chat 删除、心跳严格相等才静默。</p>
+
+</main>
+<script>
+/* ===================== 与源码一致的常量 ===================== */
+const MIN_INTERVAL_MS = 5 * 60000;
+const MAX_TASKS = 20;
+const PREAUTHORIZABLE = new Set(['fetch_url', 'write_file']);
+const HEARTBEAT_OK = 'HEARTBEAT_OK';
+const SAFE_TOOLS = new Set(['read_file', 'list_dir', 'load_skill', 'list_tasks']);
+
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+/* ===================== next_run（复刻 scheduler.next_run） ===================== */
+function nextRun(spec, after) {
+  spec = String(spec).trim().toLowerCase();
+  let m = spec.match(/^every\s+(\d+)\s*([mh])$/);
+  if (m) {
+    const n = Number(m[1]);
+    const ms = n * (m[2] === 'm' ? 60000 : 3600000);
+    if (ms < MIN_INTERVAL_MS) throw new Error('间隔不能小于 0:05:00');
+    return new Date(after.getTime() + ms);
+  }
+  m = spec.match(/^daily\s+(\d{1,2}):(\d{2})$/);
+  if (m) {
+    const h = Number(m[1]);
+    const mi = Number(m[2]);
+    if (h > 23 || mi > 59) throw new Error('时间不合法');
+    const t = new Date(after);
+    t.setHours(h, mi, 0, 0);
+    return t > after ? t : new Date(t.getTime() + 86400000);
+  }
+  throw new Error(`看不懂的时间规则：'${spec}'，支持 every 30m / every 2h / daily 09:00`);
+}
+
+/* ===================== 控制台状态 ===================== */
+let clock;
+let tasks;
+let sent;
+let logs;
+let hbMode;
+
+function resetState() {
+  clock = new Date(2026, 9, 28, 8, 0, 0);
+  tasks = [];
+  sent = [];
+  logs = [];
+  hbMode = 'HEARTBEAT_OK';
+  $('hbReply').value = HEARTBEAT_OK;
+  setAddOut('（还没有创建任务）', '');
+  render();
+}
+
+function log(tag, text) {
+  logs.unshift({ tag, text, at: fmt(clock) });
+}
+
+function setAddOut(text, cls) {
+  const el = $('addOut');
+  el.className = 'out' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+}
+
+function render() {
+  $('clock').textContent = fmt(clock);
+
+  const box = $('taskList');
+  box.innerHTML = '';
+  if (!tasks.length) {
+    box.innerHTML = '<div class="task"><span class="id">—</span><span class="muted">（还没有任务）</span><span></span></div>';
+  }
+  for (const t of [...tasks].sort((a, b) => a.next_run < b.next_run ? -1 : 1)) {
+    const row = document.createElement('div');
+    row.className = 'task';
+    const id = document.createElement('span');
+    id.className = 'id';
+    id.textContent = t.id;
+    const mid = document.createElement('div');
+    const sp = document.createElement('div');
+    sp.className = 'sp';
+    sp.textContent = t.spec + (t.kind === 'heartbeat' ? '  [心跳]' : '');
+    const nx = document.createElement('div');
+    nx.className = 'nx';
+    nx.textContent = '下次 ' + t.next_run.replace('T', ' ')
+      + (t.allow.length ? ' · 预授权 ' + t.allow.join(',') : '');
+    const pr = document.createElement('div');
+    pr.className = 'pr';
+    pr.textContent = t.prompt.slice(0, 40);
+    mid.append(sp, nx, pr);
+    const btn = document.createElement('button');
+    btn.textContent = '取消';
+    btn.className = 'danger';
+    btn.addEventListener('click', () => {
+      tasks = tasks.filter(x => x !== t);
+      log('cancel_task', `已取消 ${t.id}`);
+      render();
+    });
+    row.append(id, mid, btn);
+    box.appendChild(row);
+  }
+
+  $('jsonBox').textContent = JSON.stringify(tasks, null, 2);
+
+  const sbox = $('sentBox');
+  sbox.innerHTML = '';
+  if (!sent.length) {
+    sbox.innerHTML = '<div class="m muted">（暂无）</div>';
+  }
+  for (const s of sent) {
+    const d = document.createElement('div');
+    d.className = 'm';
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = `chat ${s.chat}`;
+    d.append(who, document.createTextNode(s.text));
+    sbox.appendChild(d);
+  }
+
+  const lb = $('execLog');
+  lb.innerHTML = '';
+  if (!logs.length) {
+    lb.innerHTML = '<div class="l"><span class="t">—</span><span class="muted">（还没有动作）</span></div>';
+  }
+  for (const l of logs.slice(0, 40)) {
+    const d = document.createElement('div');
+    d.className = 'l';
+    const t = document.createElement('span');
+    t.className = 't';
+    t.textContent = l.at.slice(11) + ' ' + l.tag;
+    const s = document.createElement('span');
+    s.textContent = l.text;
+    d.append(t, s);
+    lb.appendChild(d);
+  }
+}
+
+/* ===================== 控制台动作 ===================== */
+function addTask() {
+  const spec = $('spec').value;
+  const prompt = $('prompt').value.trim();
+  const kind = $('kind').value;
+  const allow = [...document.querySelectorAll('#allowBox input:checked')].map(x => x.value);
+  try {
+    if (tasks.length >= MAX_TASKS) throw new Error(`最多 ${MAX_TASKS} 个任务`);
+    const next = nextRun(spec, clock);
+    const bad = allow.filter(a => !PREAUTHORIZABLE.has(a)).sort();
+    if (bad.length) throw new Error(`这些工具不能预授权：${bad.join(', ')}`);
+    const id = Math.random().toString(16).slice(2, 8);
+    const task = { id, spec: spec.trim(), prompt, chat_id: 1001, allow: [...allow].sort(), kind, next_run: iso(next) };
+    tasks.push(task);
+    log('schedule_task', `已创建任务 ${id}，下次执行：${task.next_run}`);
+    setAddOut(`已创建任务 ${task.id}，下次执行：${task.next_run}`, 'good');
+  } catch (e) {
+    setAddOut('Error: ' + e.message, 'bad');
+    log('schedule_task', 'Error: ' + e.message);
+  }
+  render();
+}
+
+function advance(ms) {
+  clock = new Date(clock.getTime() + ms);
+  log('clock', '时钟推进到 ' + fmt(clock));
+  render();
+}
+
+function runDue() {
+  const now = clock;
+  const due = tasks.filter(t => new Date(t.next_run) <= now);
+  if (!due.length) {
+    log('due', '没有到期任务（due() 返回空）');
+    render();
+    return;
+  }
+  log('due', `到期 ${due.length} 个：${due.map(t => t.id).join(', ')}`);
+  for (const t of due) {
+    t.next_run = iso(nextRun(t.spec, now));
+    log('mark_started', `${t.id} → next_run ${t.next_run}（从"现在"重算，不补跑）`);
+    const reply = t.kind === 'heartbeat'
+      ? hbMode
+      : `（脚本模拟的模型回复）已完成：${t.prompt.slice(0, 24)}`;
+    if (t.kind === 'heartbeat' && reply.trim() === HEARTBEAT_OK) {
+      log('心跳', `${t.id} 无事 → 不发送`);
+      continue;
+    }
+    sent.unshift({ chat: t.chat_id, text: `⏰ 任务 ${t.id}\n${reply}` });
+    log('tg.send', `chat ${t.chat_id} ← ⏰ 任务 ${t.id}`);
+  }
+  render();
+}
+
+$('addBtn').addEventListener('click', addTask);
+$('plus10m').addEventListener('click', () => advance(10 * 60000));
+$('plus1h').addEventListener('click', () => advance(3600000));
+$('plus5h').addEventListener('click', () => advance(5 * 3600000));
+$('runDue').addEventListener('click', runDue);
+$('resetDemo').addEventListener('click', resetState);
+$('cancelLast').addEventListener('click', () => {
+  const last = tasks[tasks.length - 1];
+  if (!last) { setAddOut('当前没有任务可取消', 'bad'); return; }
+  tasks = tasks.filter(t => t !== last);
+  log('cancel_task', `已取消 ${last.id}`);
+  render();
+});
+$('hbReply').addEventListener('change', () => { hbMode = $('hbReply').value; });
+
+/* ===================== 时间规则 playground ===================== */
+const PRESETS = ['every 30m', 'every 2h', 'every 1m', 'daily 09:00', 'daily 25:00', '每天九点'];
+
+function calcNext() {
+  const out = $('calcOut');
+  const raw = $('tbase').value;
+  if (!raw) { out.className = 'out bad'; out.textContent = '请先选一个起始时间'; return; }
+  const base = new Date(raw);
+  try {
+    const d = nextRun($('tspec').value, base);
+    out.className = 'out good';
+    out.textContent = `next_run = ${iso(d)}\n${fmt(base)} + ${$('tspec').value} → ${fmt(d)}`;
+  } catch (e) {
+    out.className = 'out bad';
+    out.textContent = 'ValueError: ' + e.message;
+  }
+}
+
+for (const p of PRESETS) {
+  const b = document.createElement('button');
+  b.textContent = p;
+  b.addEventListener('click', () => { $('tspec').value = p; calcNext(); });
+  $('specPresets').appendChild(b);
+}
+$('calcBtn').addEventListener('click', calcNext);
+
+/* ===================== 无人值守权限 ===================== */
+function checkTaskPermission() {
+  const tool = $('ptool').value;
+  const allow = new Set([...document.querySelectorAll('#pauthBox input:checked')].map(x => x.value));
+  const v = $('pverdict');
+  v.style.display = 'block';
+  if (SAFE_TOOLS.has(tool)) {
+    v.className = 'verdict allow';
+    v.textContent = `允许：${tool} 在 TOOL_RISK 里是 SAFE → 第 2 关直接放行，ask 不会被调用。`;
+    return;
+  }
+  if (allow.has(tool)) {
+    v.className = 'verdict allow';
+    v.textContent = `允许：${tool} 在该任务的 allow 列表里 → make_task_ask 返回 ("y", "")。`;
+    return;
+  }
+  v.className = 'verdict deny';
+  v.textContent = `[权限拒绝] 这是无人值守的定时任务，该操作没有被预授权\n（make_task_ask 返回 ("n", "这是无人值守的定时任务，该操作没有被预授权")）`;
+}
+
+$('pcheckBtn').addEventListener('click', checkTaskPermission);
+
+/* ===================== 启动 ===================== */
+resetState();
+calcNext();
+</script>
+</body>
+</html>

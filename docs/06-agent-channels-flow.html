@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP06 接入 Telegram · 交互式讲解</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6572; --border:#dfe3e8; --card:#fff;
+    --accent:#2563eb; --safe:#15803d; --confirm:#b45309; --deny:#b91c1c;
+    --safe-bg:#e9f7ef; --confirm-bg:#fdf3e2; --deny-bg:#fdeaea; --code-bg:#f2f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --fg:#e6e8eb; --muted:#98a2b3; --border:#272d36; --card:#151a21;
+      --accent:#7ea6ff; --safe:#5ed08b; --confirm:#f0b46a; --deny:#f2837f;
+      --safe-bg:#12251a; --confirm-bg:#2a2013; --deny-bg:#2a1717; --code-bg:#1b2129;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  main{max-width:1000px; margin:0 auto}
+  h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  h2{font-size:19px; margin:44px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border)}
+  h3{font-size:15px; margin:22px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted); font-size:13.5px; margin:0}
+  .lede{font-size:16px}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:.9em}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; margin:10px 0; line-height:1.6}
+  pre code{background:none; padding:0}
+  .c-com{color:var(--muted)} .c-kw{color:var(--accent)} .c-num{color:var(--confirm)}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:14px}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px; white-space:nowrap}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin:12px 0}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block; padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:1px}
+  .tag.safe{background:var(--safe-bg); color:var(--safe)}
+  .tag.confirm{background:var(--confirm-bg); color:var(--confirm)}
+  .tag.deny{background:var(--deny-bg); color:var(--deny)}
+  .note{border-left:3px solid var(--accent); padding:6px 14px; margin:14px 0; color:var(--muted); background:var(--code-bg); border-radius:0 6px 6px 0}
+  .warn{border-left:3px solid var(--deny); padding:6px 14px; margin:14px 0; background:var(--deny-bg); border-radius:0 6px 6px 0}
+  ul{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 6px}
+  .flow .box{background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5}
+  .flow .box b{display:block; margin-bottom:2px}
+  .flow .box.hot{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+
+  label{display:block; font-size:13px; color:var(--muted); margin:10px 0 4px}
+  input,select,textarea,button{font:inherit; color:inherit}
+  input[type=text],input[type=number],select,textarea{width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px}
+  button{cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:7px; padding:7px 13px; font-size:13.5px}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{color:#fff; filter:brightness(1.08)}
+  button.y{border-color:var(--safe); color:var(--safe)}
+  button.n{border-color:var(--deny); color:var(--deny)}
+  button.a{border-color:var(--confirm); color:var(--confirm)}
+  button:disabled{opacity:.45; cursor:default}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+
+  .split{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:16px}
+  @media (max-width:880px){ .split{grid-template-columns:1fr} }
+
+  .chat{border:1px solid var(--border); border-radius:10px; background:var(--card); height:420px; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:8px}
+  .bubble{max-width:88%; padding:8px 11px; border-radius:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.55}
+  .bubble.user{align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:3px}
+  .bubble.bot{align-self:flex-start; background:var(--code-bg); border:1px solid var(--border); border-bottom-left-radius:3px}
+  .bubble .who{display:block; font-size:11px; opacity:.75; margin-bottom:3px}
+  .sysline{align-self:center; font-size:12px; color:var(--muted); background:var(--bg); border:1px dashed var(--border); border-radius:999px; padding:2px 10px; max-width:96%}
+
+  .state{border:1px solid var(--border); border-radius:10px; background:var(--card); padding:12px 14px; font-size:12.5px}
+  .state h4{margin:0 0 8px; font-size:13px}
+  .state .kv{display:flex; justify-content:space-between; gap:10px; padding:3px 0; border-bottom:1px dashed var(--border)}
+  .state .kv:last-child{border-bottom:none}
+  .state .kv span:last-child{font-family:ui-monospace,Consolas,monospace; word-break:break-all; text-align:right}
+  .chips{margin:4px 0 8px}
+  .chip{display:inline-block; background:var(--code-bg); border:1px solid var(--border); border-radius:999px; padding:1px 9px; font-size:11.5px; margin:2px 4px 2px 0; font-family:ui-monospace,Consolas,monospace}
+
+  .confirmbox{display:none; margin-top:12px; border:1px dashed var(--confirm); background:var(--confirm-bg); border-radius:9px; padding:12px 14px; font-size:13px}
+  .confirmbox.on{display:block}
+  .confirmbox pre{background:rgba(0,0,0,.06); margin:8px 0}
+
+  .verdict{margin-top:10px; border-radius:8px; padding:10px 12px; border:1px solid var(--border); font-size:13px; white-space:pre-wrap; display:none}
+  .verdict.allow{background:var(--safe-bg); border-color:var(--safe)}
+  .verdict.deny{background:var(--deny-bg); border-color:var(--deny)}
+
+  .upd{border:1px solid var(--border); border-radius:8px; background:var(--card); overflow:hidden; margin:10px 0; font-size:12.5px}
+  .upd .u{border-bottom:1px solid var(--border)}
+  .upd .u:last-child{border-bottom:none}
+  .upd .h{display:grid; grid-template-columns:70px 1fr auto; gap:10px; padding:7px 12px; align-items:center}
+  .upd .u.used{opacity:.45; text-decoration:line-through}
+  .upd .u.sent{background:var(--safe-bg)}
+  .upd .id{font-family:ui-monospace,Consolas,monospace; color:var(--muted)}
+
+  .out{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; white-space:pre-wrap; word-break:break-word; min-height:56px; max-height:220px; overflow:auto}
+
+  .msgs{border:1px solid var(--border); border-radius:9px; overflow:hidden; margin:10px 0; font-size:12.5px}
+  .msg{display:grid; grid-template-columns:64px 1fr auto; gap:10px; padding:7px 12px; border-bottom:1px solid var(--border); align-items:start}
+  .msg:last-child{border-bottom:none}
+  .msg .role{font-weight:600; font-family:ui-monospace,Consolas,monospace; color:var(--muted)}
+  .msg .content{display:block; white-space:pre-wrap; word-break:break-word; color:var(--muted); font-family:ui-monospace,Consolas,monospace; max-height:60px; overflow:hidden}
+  .msg.cleared .content{color:var(--confirm); font-style:italic}
+  .msg .mk{font-size:11.5px; color:var(--muted); white-space:nowrap; text-align:right}
+  .msg.kept{background:var(--safe-bg)}
+
+  details{margin:10px 0; border:1px solid var(--border); border-radius:8px; padding:8px 12px; background:var(--card)}
+  summary{cursor:pointer; font-size:13.5px; color:var(--muted)}
+  .small{font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EP06 接入聊天软件：让 Agent 走出终端</h1>
+<p class="sub">单页讲解 · 对应提交 <code>70471b1</code> · 代码：<code>telegram.py</code> / <code>bot.py</code> / <code>agent.py</code></p>
+
+<p class="lede">把 Agent 塞进 Telegram，<strong>核心循环一行没改</strong>：先把会话状态收进 <code>Session</code>，再给 <code>ask</code> 换一个聊天版实现，剩下的只是收发消息。代价是威胁模型变了——能给它发任务的人，从“坐在电脑前的你”变成“整个互联网”。</p>
+
+<h2>1. 一条消息的完整生命周期</h2>
+
+<div class="flow">
+  <div class="box"><b>① 长轮询</b><code>getUpdates(offset)</code> 拉新消息，推进 offset</div>
+  <div class="box hot"><b>② 白名单</b>不在 <code>TG_ALLOWED_USERS</code> 里 → 只记日志、不回复</div>
+  <div class="box"><b>③ 会话</b>按 <code>chat_id</code> 取/建 <code>Session</code>，先备份 messages</div>
+  <div class="box"><b>④ 确认与回复</b>工具调用发到聊天里问 y/n，回复按 4000 字切段</div>
+</div>
+
+<pre><code><span class="c-com"># bot.py —— 常驻入口（agent-bot）</span>
+ALLOWED = {int(x) for x in os.environ.get("TG_ALLOWED_USERS", "").split(",") if x.strip()}
+
+def main(argv=None):
+    if not ALLOWED:
+        sys.exit("必须设置 TG_ALLOWED_USERS…否则任何人都能操作你的电脑。")
+    tg = Telegram(os.environ["TG_BOT_TOKEN"])
+    client = make_client()
+    sessions: dict[int, Session] = {}
+    while True:
+        try:
+            batch = tg.poll()
+        except Exception as e:
+            print(f"[轮询出错] {e}，5 秒后重试"); time.sleep(5); continue
+        for chat_id, user_id, text in batch:
+            handle_message(tg, client, sessions, chat_id, user_id, text)</code></pre>
+
+<h2>2. 交互演示：从一条私聊消息到回复</h2>
+<p class="muted">
+演示里的“模型判断”是<strong>脚本化</strong>的（关键词触发工具），但<strong>渠道、白名单、聊天确认、pending 缓冲、每轮备份</strong>都按源码逻辑复刻。
+白名单 = <code>{1001}</code>，你是 1001，同事是 2002。
+</p>
+
+<div class="split">
+  <div class="card" style="padding:12px">
+    <div class="row" style="margin:0 0 8px">
+      <button class="primary" id="qList">列一下目录</button>
+      <button id="qWrite">帮我删除 todo 里已完成项</button>
+      <button id="qShell">跑个命令清理旧日志</button>
+      <button id="qHello">随便聊一句</button>
+      <button id="qReset">/reset</button>
+    </div>
+    <div class="row" style="margin:0 0 8px">
+      <label for="msg" style="margin:0">以</label>
+      <select id="who" style="width:auto">
+        <option value="1001">你（1001，白名单）</option>
+        <option value="2002">同事（2002，不在白名单）</option>
+      </select>
+      <label for="msg" style="margin:0">身份发送：</label>
+      <input type="text" id="msg" placeholder="输入任意内容" style="flex:1 1 160px">
+      <button class="primary" id="send">发送</button>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="resetDemo">重置演示</button>
+      <span class="muted small">等待确认时，新消息会进入 pending（模拟 ask 内部 fetch 到的“别的消息”）。</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="state" id="statePanel"></div>
+    <div class="confirmbox" id="confirmBox">
+      <b>第 3 关确认（聊天版）</b>
+      <div class="muted small" id="confirmHint"></div>
+      <div class="row" id="confirmBtns"></div>
+      <label for="reason" style="margin-top:8px">拒绝原因（可选）</label>
+      <input type="text" id="reason" placeholder="如：先列出来给我看">
+    </div>
+  </div>
+</div>
+
+<div class="note">
+真实执行顺序：<code>handle_message</code> 先判白名单，再处理 <code>/reset</code>，然后 <code>s = sessions.get(chat_id)</code>（没有就新建 <code>Session(f"tg-{chat_id}", ask=make_chat_ask(...))</code>），接着 <code>backup = list(s.messages)</code>，最后 <code>run(s, text, client, log=...)</code>，成功后 <code>s.save()</code> 并 <code>tg.send</code>。
+</div>
+
+<h2>3. `telegram.py`：长轮询、offset 与 pending</h2>
+<p class="muted">为什么用长轮询：不需要公网 IP、不用证书、不用暴露端口，个人机器上跑最省事。点下面的按钮看 <code>fetch()</code> 如何过滤并推进游标。</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <button class="primary" id="fetchBtn">getUpdates / fetch()</button>
+    <button id="pollBtn">poll()（先交 pending）</button>
+    <button id="updReset">重置 updates</button>
+  </div>
+  <div class="upd" id="updList"></div>
+  <label>fetch 返回（只要私聊文本）</label>
+  <div class="out" id="fetchOut">（还没拉取）</div>
+  <div class="state" style="margin-top:10px">
+    <div class="kv"><span>offset（下次从这里开始）</span><span id="offsetVal">0</span></div>
+    <div class="kv"><span>pending（等待确认期间收下的消息）</span><span id="pendingVal">[]</span></div>
+  </div>
+</div>
+
+<pre><code>def fetch(self, timeout=None):
+    updates = self._call("getUpdates", offset=self.offset, timeout=...)
+    out = []
+    for u in updates:
+        self.offset = u["update_id"] + 1        <span class="c-com"># 确认已收到，下次不再返回</span>
+        m = u.get("message")
+        if m and "text" in m and m["chat"]["type"] == "private":
+            out.append((m["chat"]["id"], m["from"]["id"], m["text"]))
+    return out
+
+def poll(self, timeout=None):
+    <span class="c-com"># 先交出积压的消息，没有积压再去拉新的</span>
+    if self.pending:
+        out, self.pending = self.pending, []
+        return out
+    return self.fetch(timeout)
+
+def send(self, chat_id: int, text: str) -&gt; None:
+    text = text or "（空回复）"
+    for i in range(0, len(text), MAX_LEN):       <span class="c-com"># MAX_LEN = 4000，官方上限 4096</span>
+        self._call("sendMessage", chat_id=chat_id, text=text[i : i + MAX_LEN])</code></pre>
+
+<p>三个细节：<strong>群聊、图片、贴纸都会推进 offset 但被丢弃</strong>（只处理私聊文本）；<code>pending</code> 是“等待确认期间收到的其他消息”的暂存区，否则你在这两分钟里说的任何话都会消失；<code>send</code> 切段是因为 Telegram 对单条消息有 4096 字符上限。</p>
+
+<h2>4. 聊天里的确认：`make_chat_ask`</h2>
+<p class="muted">
+返回值契约和终端版完全一致：<code>ask(name, args) -&gt; (answer, note)</code>，所以 <code>PermissionManager</code> 一行没改。试试不同的回复——
+注意 <code>a</code> 只在 <code>REMEMBERABLE</code>（当前仅 <code>write_file</code>）时才会出现在提示里。
+</p>
+
+<pre><code>def make_chat_ask(channel, chat_id: int, wait: int = CONFIRM_WAIT):
+    def ask(name: str, args: dict):
+        opts = "y 允许 / n 拒绝（可附原因，如：n 先列出来给我看）"
+        if name in REMEMBERABLE:
+            opts += " / a 本会话一直允许"
+        channel.send(chat_id, f"⚠️ Agent 想执行：{name}\n{render_call(name, args)}\n\n"
+                              f"回复 {opts}\n{wait} 秒内不回复视为拒绝。")
+        deadline = time.time() + wait
+        while time.time() &lt; deadline:
+            left = max(1, int(deadline - time.time()))
+            for c, u, text in channel.fetch(timeout=min(20, left)):
+                ans, _, note = text.strip().partition(" ")
+                if c == chat_id and ans.lower() in ("y", "n", "a"):
+                    return ans.lower(), note.strip()
+                channel.pending.append((c, u, text))   <span class="c-com"># 不是确认，先存着</span>
+        return "n", "确认超时"
+    return ask</code></pre>
+
+<table>
+  <tr><th>设计</th><th>原因</th></tr>
+  <tr><td>返回 <code>(answer, note)</code>，与终端版同一契约</td><td>权限层零改动，只是换了 I/O</td></tr>
+  <tr><td><code>partition(" ")</code> 切第一个空格</td><td><code>n 先列出来给我看</code> → <code>("n", "先列出来给我看")</code>，原因原样回传给模型</td></tr>
+  <tr><td>必须同 <code>chat_id</code> 且以 y/n/a 开头</td><td>别人聊天里发的 <code>y</code> 不能替你做决定</td></tr>
+  <tr><td>不符合的进 <code>pending</code></td><td>不丢消息，任务结束后由 <code>poll()</code> 交出</td></tr>
+  <tr><td>超时返回 <code>("n", "确认超时")</code></td><td>原因会拼进 <code>[权限拒绝]</code>，模型知道为什么没成</td></tr>
+  <tr><td><code>a</code> 只对 <code>REMEMBERABLE</code> 提供</td><td>手机上更容易误触，<code>run_shell</code> 每次都要过目</td></tr>
+</table>
+
+<h2>5. 出错回滚：为什么需要，以及它没做什么</h2>
+<p class="muted">
+模型一轮返回两个 <code>tool_calls</code>，第一个执行完，第二次调用模型时断网——messages 末尾会停在“有 tool_call 却缺部分 tool 结果”的残缺状态，下一次请求很可能被 API 以 400 拒绝。所以每轮开始前 <code>backup = list(s.messages)</code>，异常时 <code>s.messages[:] = backup</code>。
+</p>
+
+<div class="card">
+  <div class="row" style="margin-top:0">
+    <label style="margin:0"><input type="checkbox" id="didClear" style="width:15px;height:15px;vertical-align:-2px"> 本轮中先触发过 EP04 第 2 层清理（把旧工具结果换成占位符）</label>
+  </div>
+  <div class="row">
+    <button class="primary" id="rbRun">模拟：第二个 tool_call 时断网并回滚</button>
+  </div>
+  <div class="msgs" id="rbMsgs"></div>
+  <div class="out" id="rbOut">（还没运行）</div>
+</div>
+
+<pre><code>backup = list(s.messages)                 <span class="c-com"># 浅拷贝：只复制列表，不复制消息字典</span>
+try:
+    reply = run(s, text, client, log=lambda m: print(f"[{chat_id}] {m}"))
+except Exception as e:
+    s.messages[:] = backup                <span class="c-com"># 回滚，避免留下没有配对的 tool_calls</span>
+    reply = f"[出错，本轮已撤销] {type(e).__name__}: {e}"
+s.save()</code></pre>
+
+<div class="warn">
+<strong>实测发现的细节</strong>：回滚是<strong>浅拷贝</strong>。EP04 第 2 层的清理是<u>原地改 <code>content</code></u>（<code>messages[i]["content"] = PLACEHOLDER</code>），而 <code>list(...)</code> 只复制了列表、字典还是同一批对象。所以如果本轮先触发了清理再失败，回滚能撤销新增的消息，<strong>撤销不了已经被改掉的 content</strong>——占位符会留在会话里。上面那个复选框就能复现。想真正撤销得用 <code>copy.deepcopy</code>。
+</div>
+
+<p>另外记住回滚的范围：<strong>只回滚对话</strong>。已经写入的文件、已经执行的命令不会撤销，回复里的“本轮已撤销”仅指 messages。</p>
+
+<h2>6. 为什么必须先重构出 Session</h2>
+
+<pre><code>class Session:
+    """一个会话 = 一份 messages + 一个权限管理器 + 上一次的 token 数。"""
+
+    def __init__(self, name: str, ask=None, persist: bool = True):
+        self.name = name
+        self.persist = persist
+        saved = load_session(name) if persist else None
+        self.messages = saved or [{"role": "system", "content": ""}]
+        <span class="c-com"># 会话里存的是旧 system prompt，每次用最新的技能列表覆盖第一条</span>
+        self.messages[0] = {"role": "system", "content": build_system()}
+        self.perms = PermissionManager(ask=ask)
+        self.prompt_tokens = 0
+
+    def save(self) -&gt; None:
+        if self.persist:
+            save_session(self.name, self.messages)
+
+def run(session: Session, user_input: str, client, model: str = MODEL, log=print) -&gt; str:</code></pre>
+
+<p>上一集之前，<code>messages</code>、<code>perms</code>、<code>usage</code> 都是模块级全局，只能跑一个会话；聊天渠道天生按 <code>chat_id</code> 多会话。重构后终端和 Telegram 共用同一个 <code>run()</code>，<code>print</code> 也换成注入的 <code>log</code>。终端版 <code>main()</code> 只是众多渠道之一。</p>
+
+<h2>7. 威胁模型变了</h2>
+
+<table>
+  <tr><th></th><th>终端版</th><th>聊天版</th></tr>
+  <tr><td>谁能发任务</td><td>坐在电脑前的人</td><td>任何能给机器人发消息的人</td></tr>
+  <tr><td>确认时你在哪</td><td>就在屏幕前</td><td>可能在地铁上，只看一眼手机</td></tr>
+  <tr><td>凭证</td><td>API Key</td><td>API Key + <strong>Bot Token（等同控制权）</strong></td></tr>
+</table>
+
+<ul>
+  <li><strong>白名单不是可选项</strong>：<code>ALLOWED</code> 为空时直接 <code>sys.exit</code>。非白名单用户只 <code>print</code> 一行日志，<strong>不回复</strong>，不暴露这是一个 Agent。</li>
+  <li><strong>Bot Token 只放环境变量</strong>：拿到 token 的人可以冒充你的机器人收发消息。泄露就去 BotFather 重新生成。</li>
+  <li><strong>给一个专门的工作区</strong>：<code>NAMI_WORKSPACE</code> 指向独立目录，别指向主目录，第 3 课的路径限制才能圈住它。</li>
+  <li><strong>手机上确认要更谨慎</strong>：屏幕小容易一扫而过——这正是 <code>run_shell</code> 每次都必须确认、且没有“一直允许”的原因。</li>
+</ul>
+
+<h2>8. 跑起来 / 运维</h2>
+
+<table>
+  <tr><th>变量</th><th>作用</th></tr>
+  <tr><td><code>TG_BOT_TOKEN</code></td><td>BotFather 给的 token，只放环境变量，绝不提交</td></tr>
+  <tr><td><code>TG_ALLOWED_USERS</code></td><td>逗号分隔的用户 ID，<strong>必填</strong>，为空拒绝启动</td></tr>
+  <tr><td><code>TG_CONFIRM_WAIT</code></td><td>确认等待秒数，默认 120</td></tr>
+</table>
+
+<p>两个常见坑：<strong>同一个 Bot Token 只允许一个 <code>getUpdates</code> 进程</strong>，否则 <code>HTTP 409 Conflict</code>（先杀旧的 poller）；企业代理 / 自签证书环境下 <code>urllib</code> 可能报 <code>CERTIFICATE_VERIFY_FAILED</code>，可先 <code>import truststore; truststore.inject_into_ssl()</code> 再启动。</p>
+
+<h2>9. 这版真实的边界</h2>
+<div class="warn">
+<ul>
+  <li><strong>回滚是浅拷贝</strong>：撤销不了原地改过的 content（第 2 层的占位符会留下）。</li>
+  <li><strong><code>tg.send</code> / <code>s.save()</code> 在 <code>try</code> 之外</strong>：断网发生在发回复或写盘时，异常会冒出轮询循环，<strong>进程直接退出</strong>。<code>try</code> 只包住了 <code>run()</code>。</li>
+  <li><strong>单线程串行</strong>：一个任务十几步，或等你确认的 120 秒，整个 bot 卡住，其他人排队。</li>
+  <li><strong>“最多处理一次”</strong>：<code>offset</code> 在处理之前推进；处理中途被杀，这条消息不会被重拉，直接丢失。</li>
+  <li><strong>回滚只回滚对话</strong>：文件与命令副作用不撤销。</li>
+  <li><strong>确认期间的非 y/n 消息会变成新任务</strong>，排在当前任务之后，而不是当前指令的补充说明。</li>
+  <li><strong>群聊完全不支持</strong>：<code>type != "private"</code> 一律丢弃。</li>
+  <li><strong><code>a</code> 的校验不严</strong>：<code>run_shell</code> 的提示里不列 <code>a</code>，但真打一个 <code>a</code> 仍会被当作一次性放行（只是不会被记住）。</li>
+  <li><code>ALLOWED</code> 在 <code>import</code> 时解析，改环境变量必须重启。</li>
+  <li><strong>无流式输出</strong>：任务跑完前手机上看不到任何进度。</li>
+</ul>
+</div>
+
+<h2>10. 验证</h2>
+<p><code>uv run pytest -q</code> → 22 passed（权限 6 + 上下文 5 + 技能 6 + 渠道 5）。渠道测试全用假渠道 / 假客户端，不连网：确认带原因、超时、白名单静默、断网整轮回滚、update 解析与 offset 推进。</p>
+
+</main>
+
+<script>
+/* ===================== 常量（与源码一致） ===================== */
+const WHITELIST = new Set([1001]);
+const REMEMBERABLE = new Set(['write_file']);
+const MAX_LEN = 4000;
+const CONFIRM_WAIT = 120;
+
+/* ===================== 主演示状态 ===================== */
+const sessions = new Map();   // chat_id -> {name, messages:[], always:Set}
+let pending = [];
+let awaiting = null;          // {chatId, name, args, resolve, rememberable}
+let dialogSeq = 0;
+
+const $ = (id) => document.getElementById(id);
+
+function bubbles() { return $('chat'); }
+
+function addBubble(kind, chatId, text) {
+  const b = document.createElement('div');
+  b.className = 'bubble ' + kind;
+  const who = document.createElement('span');
+  who.className = 'who';
+  who.textContent = kind === 'user' ? `你 · chat ${chatId}` : `bot · chat ${chatId}`;
+  b.append(who, document.createTextNode(text));
+  bubbles().appendChild(b);
+  bubbles().scrollTop = bubbles().scrollHeight;
+}
+
+function addSys(text) {
+  const d = document.createElement('div');
+  d.className = 'sysline';
+  d.textContent = text;
+  bubbles().appendChild(d);
+  bubbles().scrollTop = bubbles().scrollHeight;
+}
+
+/* ---- 权限的聊天版（对应 make_chat_ask） ---- */
+function renderCall(name, args) {
+  if (name === 'run_shell') return '  $ ' + (args.command || '');
+  if (name === 'write_file') {
+    const content = String(args.content ?? '');
+    const preview = content.slice(0, 400);
+    const trunc = content.length > 400 ? `\n...（已截断，共 ${content.length} 字符）` : '';
+    return `  路径：${args.path}\n` + (preview + trunc).split('\n').map(l => '    ' + l).join('\n');
+  }
+  return '  ' + JSON.stringify(args);
+}
+
+function chatAsk(chatId, name, args) {
+  return new Promise(resolve => {
+    awaiting = { chatId, name, args, resolve, rememberable: REMEMBERABLE.has(name) };
+    let opts = 'y 允许 / n 拒绝（可附原因，如：n 先列出来给我看）';
+    if (REMEMBERABLE.has(name)) opts += ' / a 本会话一直允许';
+    addBubble('bot', chatId,
+      `⚠️ Agent 想执行：${name}\n${renderCall(name, args)}\n\n回复 ${opts}\n${CONFIRM_WAIT} 秒内不回复视为拒绝。`);
+    renderConfirm();
+    renderState();
+  });
+}
+
+function renderConfirm() {
+  const box = $('confirmBox');
+  const btns = $('confirmBtns');
+  btns.innerHTML = '';
+  if (!awaiting) { box.classList.remove('on'); return; }
+  box.classList.add('on');
+  $('confirmHint').textContent =
+    `chat ${awaiting.chatId} · ${awaiting.name}${awaiting.rememberable ? ' · 允许 a' : ' · 该工具不可“一直允许”'}`;
+
+  const mk = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.className = cls; b.textContent = label; b.onclick = fn;
+    btns.appendChild(b);
+  };
+  mk('y 允许', 'y', () => resolveAsk('y', ''));
+  mk('n 拒绝', 'n', () => resolveAsk('n', $('reason').value.trim()));
+  mk('n 先列出来', 'n', () => resolveAsk('n', '先列出来给我看'));
+  if (awaiting.rememberable) mk('a 本会话一直允许', 'a', () => resolveAsk('a', ''));
+  mk('发一条无关消息', '', () => {
+    pending.push([awaiting.chatId, awaiting.chatId, `等一下，我想问个别的事（#${++dialogSeq}）`]);
+    addSys(`ask 内部 fetch 到一条非确认消息 → 进 pending（${pending.length} 条），继续等确认`);
+    renderState();
+  });
+  mk('别的聊天发 y', '', () => {
+    pending.push([2002, 2002, 'y']);
+    addSys('来自 chat 2002 的 y：不是同一个 chat_id → 进 pending，不能替你确认');
+    renderState();
+  });
+  mk('超时', '', () => resolveAsk('n', '确认超时'));
+}
+
+function resolveAsk(answer, note) {
+  if (!awaiting) return;
+  const a = awaiting;
+  awaiting = null;
+  $('reason').value = '';
+  renderConfirm();
+  if (answer === 'a' && a.rememberable) {
+    sessions.get(a.chatId).always.add(a.name);
+    addSys(`a → 写进该会话的 always_allowed：${a.name}`);
+  }
+  a.resolve({ answer, note });
+}
+
+/* ---- 会话 ---- */
+function getSession(chatId) {
+  let s = sessions.get(chatId);
+  if (!s) {
+    s = { name: `tg-${chatId}`, messages: [{ role: 'system' }], always: new Set() };
+    sessions.set(chatId, s);
+    addSys(`新建 Session("tg-${chatId}", ask=make_chat_ask) · messages 只有 system`);
+  }
+  return s;
+}
+
+/* ---- 脚本化的“模型” ---- */
+function decide(text) {
+  if (text.includes('列')) return { kind: 'tool', name: 'list_dir', args: { path: '.' }, result: 'README.md\nnotes.txt\ntodo.md', reply: '工作区里有 README.md、notes.txt 和 todo.md。' };
+  if (text.includes('删')) return { kind: 'tool', name: 'write_file', args: { path: 'todo.md', content: '- [ ] 写第7课\n- [ ] 回复评论' }, result: '已写入 todo.md（31 字符）', reply: '已更新 todo.md，删除了 3 条已完成的条目。' };
+  if (text.includes('命令')) return { kind: 'tool', name: 'run_shell', args: { command: 'rm old.log' }, result: '[exit 0]', reply: '命令执行完成，旧日志已清理。' };
+  return { kind: 'text', reply: '好的，我明白了。需要我做什么可以直接说。' };
+}
+
+/* ---- 一轮处理（对应 handle_message + run 的工具段） ---- */
+async function handleTurn(chatId, userId, text) {
+  if (!WHITELIST.has(userId)) {
+    addSys(`[忽略] 非白名单用户 ${userId} —— 只 print 一行日志，不回复、不建会话`);
+    renderState();
+    return;
+  }
+  if (text.trim() === '/reset') {
+    sessions.delete(chatId);
+    addSys(`/reset → sessions.pop(${chatId})，删除 sessions/tg-${chatId}.json`);
+    addBubble('bot', chatId, '会话已重置。');
+    renderState();
+    return;
+  }
+
+  const s = getSession(chatId);
+  const backup = s.messages.slice();        // 对应 Python 的 list(s.messages)
+  s.backup = backup;
+  s.messages.push({ role: 'user', content: text });
+
+  const plan = decide(text);
+  let reply;
+
+  if (plan.kind === 'text') {
+    s.messages.push({ role: 'assistant', content: plan.reply });
+    reply = plan.reply;
+  } else {
+    addSys(`🔧 ${plan.name}(${JSON.stringify(plan.args)})`);
+    s.messages.push({
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: 'c' + (s.messages.length), type: 'function', function: { name: plan.name, arguments: JSON.stringify(plan.args) } }],
+    });
+
+    let allowed = true;
+    let note = '';
+    const risk = plan.name === 'list_dir' ? 'safe' : 'confirm';
+    if (risk === 'safe') {
+      addSys('TOOL_RISK = SAFE → 直接放行，不打扰人');
+    } else if (s.always.has(plan.name)) {
+      addSys(`已在 always_allowed 中（同一会话之前按过 a）→ 跳过确认`);
+    } else {
+      const r = await chatAsk(chatId, plan.name, plan.args);
+      allowed = r.answer === 'y' || r.answer === 'a';
+      note = r.note;
+    }
+
+    const toolResult = allowed
+      ? plan.result
+      : `[权限拒绝] 用户拒绝了这次操作。${note ? `原因：${note}。` : ''}不要重试同一操作；请换一种方式，或向用户说明你想做什么、为什么。`;
+    s.messages.push({ role: 'tool', tool_call_id: 'c' + (s.messages.length), content: toolResult });
+
+    reply = allowed ? plan.reply : '好的，我不动它。需要我先列出来给你看吗？';
+    s.messages.push({ role: 'assistant', content: reply });
+  }
+
+  s.saved = true;
+  addSys(`session.save() → $NAMI_STATE_DIR/sessions/${s.name}.json（${s.messages.length} 条消息）`);
+  if (reply.length > MAX_LEN) addSys(`回复 ${reply.length} 字符 > ${MAX_LEN}，会切段发送`);
+  addBubble('bot', chatId, reply);
+  renderState();
+}
+
+/* ---- 发送入口 ---- */
+async function send(text) {
+  const chatId = 1001;
+  const userId = Number($('who').value);
+  if (!text.trim()) return;
+  $('msg').value = '';
+
+  if (awaiting) {
+    pending.push([chatId, userId, text]);
+    addSys(`等待确认中，新消息先进入 pending（${pending.length} 条）—— 真实实现里是 ask 内部 fetch 到的`);
+    renderState();
+    return;
+  }
+  addBubble('user', chatId, text);
+  await handleTurn(chatId, userId, text);
+}
+
+/* ---- 状态面板 ---- */
+function renderState() {
+  const p = $('statePanel');
+  const rows = [];
+  rows.push(`<h4>bot 进程状态</h4>`);
+  rows.push(`<div class="kv"><span>等待确认</span><span>${awaiting ? awaiting.name + ' @ chat ' + awaiting.chatId : '—'}</span></div>`);
+  rows.push(`<div class="kv"><span>pending</span><span>${pending.length} 条</span></div>`);
+  if (pending.length) {
+    rows.push(`<div class="chips">${pending.map((x, i) => `<span class="chip" title="chat ${x[0]} / user ${x[1]}">${i + 1}. chat${x[0]}: ${String(x[2]).slice(0, 18)}</span>`).join('')}</div>`);
+    rows.push(`<div class="row" style="margin-top:2px"><button id="drain">poll() 交出 pending</button></div>`);
+  }
+  rows.push(`<h4 style="margin-top:14px">sessions（按 chat_id）</h4>`);
+  if (!sessions.size) rows.push(`<div class="muted">（空）</div>`);
+  for (const [cid, s] of sessions) {
+    const tools = s.messages.filter(m => m.role === 'tool').length;
+    rows.push(`<div class="kv"><span>chat ${cid} · ${s.name}</span><span>${s.messages.length} 条 / tool ${tools}</span></div>`);
+    if (s.always.size) rows.push(`<div class="chips">${[...s.always].map(n => `<span class="chip">always: ${n}</span>`).join('')}</div>`);
+  }
+  p.innerHTML = rows.join('');
+  const d = $('drain');
+  if (d) d.onclick = drainPending;
+}
+
+async function drainPending() {
+  if (awaiting) { addSys('还在等确认，poll() 暂时不会交出 pending'); return; }
+  const batch = pending;
+  pending = [];
+  addSys(`poll() 交出 ${batch.length} 条积压消息，逐条处理`);
+  renderState();
+  for (const [chatId, userId, text] of batch) {
+    if (!WHITELIST.has(userId)) { addSys(`[忽略] 非白名单用户 ${userId}`); continue; }
+    addBubble('user', chatId, text);
+    await handleTurn(chatId, userId, text);
+  }
+  renderState();
+}
+
+/* ---- 事件 ---- */
+$('send').addEventListener('click', () => send($('msg').value));
+$('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter') send($('msg').value); });
+$('qList').addEventListener('click', () => send('列一下目录'));
+$('qWrite').addEventListener('click', () => send('帮我删除 todo 里已完成项'));
+$('qShell').addEventListener('click', () => send('跑个命令清理旧日志'));
+$('qHello').addEventListener('click', () => send('随便聊一句'));
+$('qReset').addEventListener('click', () => send('/reset'));
+$('resetDemo').addEventListener('click', () => {
+  sessions.clear(); pending = []; awaiting = null;
+  $('chat').innerHTML = ''; $('reason').value = '';
+  renderConfirm(); renderState();
+  addSys('演示已重置：会话、pending、确认状态全部清空');
+});
+
+renderState();
+
+/* ===================== getUpdates / offset 演示 ===================== */
+const UPDATES = [
+  { id: 7, chat: 5, user: 5, text: 'hi', type: 'private' },
+  { id: 8, chat: -100, user: 6, text: 'group msg', type: 'group' },
+  { id: 9, chat: 5, user: 5, text: '第二条', type: 'private' },
+  { id: 10, chat: 5, user: 5, text: '第三条', type: 'private' },
+];
+const used = new Set();
+let offset = 0;
+let tgPending = [];
+
+function renderUpdates() {
+  const box = $('updList');
+  box.innerHTML = '';
+  for (const u of UPDATES) {
+    const d = document.createElement('div');
+    d.className = 'u' + (used.has(u.id) ? ' used' : '');
+    d.innerHTML = `<div class="h">
+      <span class="id">#${u.id}</span>
+      <span>chat ${u.chat} · ${u.type} · “${u.text}”</span>
+      <span class="tag ${u.type === 'private' ? 'safe' : 'deny'}">${u.type === 'private' ? '会处理' : '丢弃'}</span></div>`;
+    box.appendChild(d);
+  }
+}
+
+function doFetch() {
+  const batch = UPDATES.filter(u => !used.has(u.id) && u.id >= offset);
+  const out = [];
+  for (const u of batch) {
+    offset = u.id + 1;
+    used.add(u.id);
+    if (u.type === 'private') out.push([u.chat, u.user, u.text]);
+  }
+  $('offsetVal').textContent = offset;
+  $('fetchOut').textContent = out.length
+    ? JSON.stringify(out)
+    : '[]（没有新消息；群聊 #8 已推进 offset 但被丢弃）';
+  renderUpdates();
+  renderTgState();
+}
+
+function doPoll() {
+  if (tgPending.length) {
+    $('fetchOut').textContent = '先交出 pending：' + JSON.stringify(tgPending) + '（不再拉新消息）';
+    tgPending = [];
+    renderTgState();
+    return;
+  }
+  doFetch();
+}
+
+function renderTgState() {
+  $('offsetVal').textContent = offset;
+  $('pendingVal').textContent = tgPending.length ? JSON.stringify(tgPending) : '[]';
+}
+
+$('fetchBtn').addEventListener('click', doFetch);
+$('pollBtn').addEventListener('click', doPoll);
+$('updReset').addEventListener('click', () => {
+  used.clear(); offset = 0; tgPending = [];
+  $('fetchOut').textContent = '（还没拉取）';
+  renderUpdates(); renderTgState();
+});
+renderUpdates();
+renderTgState();
+
+/* ===================== 回滚演示 ===================== */
+function simulateRollback(didClear) {
+  const PLACEHOLDER = '[旧工具结果已清理，如需要请重新调用工具]';
+  const base = [{ role: 'system', content: 'SYSTEM' }];
+  for (let i = 0; i < 5; i++) base.push({ role: 'tool', tool_call_id: 't' + i, content: 'x'.repeat(60) });
+
+  const before = base.map(m => ({ ...m }));
+  const shallow = base.map(m => ({ ...m }));   // list(s.messages)：列表新、字典共享？这里手动模拟共享
+  // 为了让“共享字典”成立，浅拷贝必须保留对象引用
+  const shallowCopy = base.slice();
+
+  const mutate = (arr) => {
+    if (didClear) {
+      const idx = arr.map((m, i) => (m.role === 'tool' ? i : -1)).filter(i => i >= 0);
+      const old = idx.slice(0, Math.max(0, idx.length - 1));
+      for (const i of old) arr[i].content = PLACEHOLDER;
+    }
+    arr.push({ role: 'assistant', content: null, tool_calls: [{ id: 'c9' }] });
+    arr.push({ role: 'tool', tool_call_id: 'c9', content: 'ok' });
+  };
+  mutate(base);                                  // 本轮进行到一半
+  const failing = base.map(m => ({ ...m }));
+
+  base.length = 0;
+  for (const m of shallowCopy) base.push(m);     // s.messages[:] = backup
+
+  const deepBackup = before.map(m => ({ ...m }));
+  const deepRestored = deepBackup.map(m => m.content);
+
+  return { before, failing, afterShallow: base.map(m => m.content), afterDeep: deepRestored };
+}
+
+function runRollbackDemo() {
+  const didClear = $('didClear').checked;
+  const r = simulateRollback(didClear);
+  const shown = r.afterShallow.slice(1);
+  const box = $('rbMsgs');
+  box.innerHTML = '';
+  r.before.slice(1).forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'msg' + (shown[i] === m.content ? '' : ' cleared');
+    row.innerHTML = `<span class="role">${m.role}</span>
+      <code class="content">${escapeHtml(shown[i].slice(0, 46))}${shown[i].length > 46 ? '…' : ''}</code>
+      <span class="mk">${shown[i] === m.content ? '保持' : '已被清理'}</span>`;
+    box.appendChild(row);
+  });
+  $('rbOut').textContent = [
+    `本轮中触发第 2 层清理：${didClear ? '是' : '否'}`,
+    `回滚后消息条数：${r.afterShallow.length}（回滚前进行到一半是 ${r.failing.length}）`,
+    `浅拷贝回滚（真实实现）后仍为占位符的消息：${r.afterShallow.filter((c, i) => i > 0 && c === '[旧工具结果已清理，如需要请重新调用工具]').length} 条`,
+    `若改用 deepcopy：${r.afterDeep.filter(c => c === '[旧工具结果已清理，如需要请重新调用工具]').length} 条`,
+    didClear
+      ? '→ 新增消息被撤销了，但原地改过的 content 撤销不掉：这就是浅拷贝回滚的真实范围。'
+      : '→ 没有触发清理时，浅拷贝回滚看起来是完整的（它只撤销了列表结构）。',
+  ].join('\n');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+$('rbRun').addEventListener('click', runRollbackDemo);
+</script>
+</body>
+</html>

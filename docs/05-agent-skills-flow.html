@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP05 技能按需加载 · 交互式讲解</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6572; --border:#dfe3e8; --card:#fff;
+    --accent:#2563eb; --safe:#15803d; --confirm:#b45309; --deny:#b91c1c;
+    --safe-bg:#e9f7ef; --confirm-bg:#fdf3e2; --deny-bg:#fdeaea; --code-bg:#f2f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --fg:#e6e8eb; --muted:#98a2b3; --border:#272d36; --card:#151a21;
+      --accent:#7ea6ff; --safe:#5ed08b; --confirm:#f0b46a; --deny:#f2837f;
+      --safe-bg:#12251a; --confirm-bg:#2a2013; --deny-bg:#2a1717; --code-bg:#1b2129;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  main{max-width:980px; margin:0 auto}
+  h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  h2{font-size:19px; margin:44px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border)}
+  h3{font-size:15px; margin:22px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted); font-size:13.5px; margin:0}
+  .lede{font-size:16px}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:.9em}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; margin:10px 0; line-height:1.6}
+  pre code{background:none; padding:0}
+  .c-com{color:var(--muted)} .c-kw{color:var(--accent)} .c-num{color:var(--confirm)}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:14px}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px; white-space:nowrap}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin:12px 0}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block; padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:1px}
+  .tag.safe{background:var(--safe-bg); color:var(--safe)}
+  .tag.confirm{background:var(--confirm-bg); color:var(--confirm)}
+  .tag.deny{background:var(--deny-bg); color:var(--deny)}
+  .note{border-left:3px solid var(--accent); padding:6px 14px; margin:14px 0; color:var(--muted); background:var(--code-bg); border-radius:0 6px 6px 0}
+  .warn{border-left:3px solid var(--deny); padding:6px 14px; margin:14px 0; background:var(--deny-bg); border-radius:0 6px 6px 0}
+  ul{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 6px}
+  .flow .box{background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5}
+  .flow .box b{display:block; margin-bottom:2px}
+  .flow .box.hot{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+
+  label{display:block; font-size:13px; color:var(--muted); margin:10px 0 4px}
+  select,input,textarea,button{font:inherit; color:inherit}
+  input[type=text],textarea,select{width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px}
+  textarea{font-family:ui-monospace,Consolas,monospace; font-size:13px; min-height:110px; resize:vertical; line-height:1.55}
+  button{cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:7px; padding:7px 13px; font-size:13.5px}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{color:#fff; filter:brightness(1.08)}
+  button.danger{border-color:var(--deny); color:var(--deny)}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+
+  .split{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px}
+  @media (max-width:860px){ .split{grid-template-columns:1fr} }
+
+  .skill-row{display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px dashed var(--border)}
+  .skill-row:last-child{border-bottom:none}
+  .skill-row .nm{font-family:ui-monospace,Consolas,monospace; font-size:13px; font-weight:600}
+  .skill-row .ds{font-size:12.5px; color:var(--muted); word-break:break-word}
+  .skill-row.skip{opacity:.75}
+  .skill-row.skip .nm{color:var(--deny)}
+  input[type=checkbox]{width:16px; height:16px; accent-color:var(--accent)}
+
+  .promptbox{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.6; white-space:pre-wrap; word-break:break-word; max-height:340px; overflow:auto}
+  .meta{font-size:12.5px; color:var(--muted); margin-top:8px; font-variant-numeric:tabular-nums}
+  .meta b{color:var(--fg)}
+
+  .out{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; white-space:pre-wrap; word-break:break-word; min-height:64px; max-height:260px; overflow:auto}
+  .out.bad{border-color:var(--deny); background:var(--deny-bg)}
+  .out.good{border-color:var(--safe); background:var(--safe-bg)}
+
+  .msgs{border:1px solid var(--border); border-radius:9px; background:var(--card); margin:10px 0; overflow:hidden}
+  .msg{display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border); font-size:12.5px; align-items:start}
+  .msg:last-child{border-bottom:none}
+  .msg .role{font-weight:600; font-family:ui-monospace,Consolas,monospace}
+  .msg .content{display:block; white-space:pre-wrap; word-break:break-word; color:var(--muted); font-family:ui-monospace,Consolas,monospace; max-height:64px; overflow:hidden}
+  .msg .mk{font-size:11.5px; color:var(--muted); white-space:nowrap; text-align:right}
+  .msg.tool .role{color:var(--confirm)}
+  .msg.skill{background:var(--safe-bg)}
+  .msg.skill .role{color:var(--safe)}
+  .msg.cleared .content{color:var(--confirm); font-style:italic}
+
+  .verdict{margin-top:10px; border-radius:8px; padding:10px 12px; border:1px solid var(--border); font-size:13.5px; white-space:pre-wrap; display:none}
+  .verdict.allow{background:var(--safe-bg); border-color:var(--safe)}
+  .verdict.deny{background:var(--deny-bg); border-color:var(--deny)}
+  .diag{font-size:12.5px; margin-top:8px}
+  .diag .ok{color:var(--safe)}
+  .diag .bad{color:var(--deny)}
+  details{margin:10px 0; border:1px solid var(--border); border-radius:8px; padding:8px 12px; background:var(--card)}
+  summary{cursor:pointer; font-size:13.5px; color:var(--muted)}
+  details pre{max-height:260px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EP05 技能：按需加载的能力说明书</h1>
+<p class="sub">单页讲解 · 对应提交 <code>8affbf8</code> · 代码：<code>src/agent_from_zero/skills.py</code> / <code>agent.py</code> / <code>permissions.py</code> / <code>context.py</code></p>
+
+<p class="lede">把规矩全塞进 system prompt，等于每轮都付全价，还会让不相干的说明书干扰模型。这里分两类：<strong>AGENTS.md 常驻</strong>，技能只在 system prompt 里留<strong>一行名字 + 一句话用途</strong>，需要时模型自己调 <code>load_skill</code> 读全文。</p>
+
+<h2>1. 一句话结构</h2>
+
+<div class="flow">
+  <div class="box"><b>① 启动</b><code>build_system()</code> = 基础说明 + <code>AGENTS.md</code>（≤3000 字）+ 技能目录</div>
+  <div class="box hot"><b>② 目录只占几行</b>每个技能一行 <code>- name：description</code>，正文不进上下文</div>
+  <div class="box"><b>③ 模型自己判断</b>任务匹配某个 description → 调 <code>load_skill(name)</code></div>
+  <div class="box"><b>④ 读全文</b><code>discover()</code> 扫描 + <code>parse_skill()</code> 取正文，前缀 <code>[skill]</code> 回填</div>
+</div>
+
+<table>
+  <tr><th>类型</th><th>例子</th><th>放哪</th><th>何时进上下文</th></tr>
+  <tr><td>项目说明</td><td>语言、测试命令、别碰哪些目录</td><td>工作区根目录 <code>AGENTS.md</code></td><td><strong>常驻</strong>，每次请求都带，截断 3000 字符</td></tr>
+  <tr><td>技能</td><td>提交规范、周报模板、部署清单</td><td><code>skills/&lt;name&gt;/SKILL.md</code></td><td><strong>按需</strong>，平时只有一行目录</td></tr>
+</table>
+
+<pre><code>workspace/
+├── AGENTS.md
+└── skills/
+    ├── git-commit/
+    │   └── SKILL.md
+    └── weekly-report/
+        ├── SKILL.md
+        └── template.md      <span class="c-com"># 技能可以附带其他文件</span></code></pre>
+
+<p><code>SKILL.md</code> 用 Agent Skills 开放标准的最小子集：<code>---</code> 包住的 <code>name</code> / <code>description</code>，下面是正文。</p>
+
+<h2>2. 交互 A：system prompt 是怎么拼出来的</h2>
+<p class="muted">改 AGENTS.md、勾选/删除技能、加一个新技能，右边实时重算 <code>build_system()</code>。缺少 <code>description</code> 的技能会被 <code>discover()</code> 跳过（标红），因为它没有让模型判断“该不该加载”的依据。</p>
+
+<div class="split">
+  <div class="card">
+    <label for="notes">工作区 AGENTS.md</label>
+    <textarea id="notes" spellcheck="false">项目：demo-agent
+测试：uv run pytest -q
+约定：提交信息用 Conventional Commits</textarea>
+
+    <label>skills/ 目录（勾选 = 会被 discover 收录）</label>
+    <div id="skillList"></div>
+
+    <div class="row">
+      <input type="text" id="newName" placeholder="新技能目录名，如 code-review" style="flex:1 1 180px">
+      <input type="text" id="newDesc" placeholder="description：做什么 + 什么时候用" style="flex:2 1 240px">
+      <button class="primary" id="addSkill">添加技能</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>build_system() 的输出（= 每轮发给模型的 system）</label>
+    <div class="promptbox" id="prompt"></div>
+    <div class="meta" id="promptMeta"></div>
+  </div>
+</div>
+
+<div class="note">
+<strong>为什么目录要写“什么时候用”</strong>：模型决定加不加载技能，唯一依据就是这一句 description。它和 EP02 里工具的 description 是同一回事——本质都是提示词。同一份文本，也会决定模型是否在第 3 步发起 <code>load_skill</code>。
+</div>
+
+<h2>3. 交互 B：parse_skill 只认顶层 key: value</h2>
+<p class="muted">左边是 SKILL.md 原文，右边是解析结果。试试把 <code>description</code> 写成带冒号的句子、删掉结尾的 <code>---</code>、或者把 <code>name</code> 去掉。</p>
+
+<div class="split">
+  <div class="card">
+    <label for="skillText">SKILL.md</label>
+    <textarea id="skillText" spellcheck="false" style="min-height:240px">---
+name: git-commit
+description: 按团队规范写提交信息：类型/简述/为什么
+---
+
+# 提交信息规范
+
+1. 第一行格式：&lt;类型&gt;: &lt;简述&gt;
+2. 类型只能是 feat / fix / docs / refactor / test
+3. 先跑 git diff --staged 再写</textarea>
+    <div class="diag" id="parseDiag"></div>
+  </div>
+  <div class="card">
+    <label>meta（frontmatter）</label>
+    <div class="out" id="parseMeta"></div>
+    <label>正文（返回给模型的 body）</label>
+    <div class="out" id="parseBody"></div>
+  </div>
+</div>
+
+<pre><code>def parse_skill(text):
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}, text.strip()
+    meta = {}
+    for i, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            return meta, "\n".join(lines[i + 1:]).strip()
+        key, sep, value = line.partition(":")   <span class="c-com"># 只切第一个冒号</span>
+        if sep:
+            meta[key.strip()] = value.strip()
+    return {}, text.strip()                     <span class="c-com"># 没有闭合的 ---，当作没有 frontmatter</span></code></pre>
+
+<p>用 <code>partition(":")</code> 而不是 <code>split(":")</code>：description 里出现中文冒号、英文冒号都很正常，切多了就把说明腰斩。缩进的嵌套键也会被当成顶层键收进来——这是最小实现的取舍，不是 bug。</p>
+
+<h2>4. 交互 C：load_skill 与“目录是快照，加载是实时的”</h2>
+<p class="muted">点一个技能读全文，结果会按真实格式返回并追加到下面的 messages 里。<code>load_skill</code> 在权限表里是 <code>SAFE</code>，读技能不弹确认。注意 system prompt 里的目录是<strong>启动时的快照</strong>，而 <code>load_skill</code> 每次都重新 <code>discover()</code>——中途加进磁盘的技能即使没出现在目录里，只要名字对也能读出来。反过来，<strong>缺少 description 的技能在两处都会被跳过</strong>：它不会进目录，<code>load_skill</code> 也找不到它。</p>
+
+<div class="card">
+  <div class="row" id="loadBtns"></div>
+  <label>load_skill 的返回值（会作为 role=tool 消息进入上下文）</label>
+  <div class="out" id="loadOut">（还没调用）</div>
+  <div class="msgs" id="msgList"></div>
+  <div class="meta" id="msgMeta"></div>
+</div>
+
+<pre><code>@tool("load_skill", "读取一个技能的完整说明。任务和「可用技能」列表里某个技能的用途匹配时调用。",
+      _params(name="技能名"))
+def load_skill(name: str) -&gt; str:
+    found = discover()
+    if name not in found:
+        return f"Error: 没有名为 {name!r} 的技能，可用：{', '.join(found) or '无'}"
+    path = found[name]["path"]
+    _, body = parse_skill(path.read_text(encoding="utf-8"))
+    extras = sorted(p.name for p in path.parent.iterdir() if p.name != "SKILL.md")
+    rel = path.parent.relative_to(WORKSPACE)
+    note = f"\n\n（技能目录 {rel}/ 下还有：{', '.join(extras)}）" if extras else ""
+    return f"{SKILL_MARK} {name}\n{body}{note}"</code></pre>
+
+<h3>它怎么注册进工具表</h3>
+<pre><code>def build_system() -&gt; str:
+    from . import skills  <span class="c-com"># 导入即注册 load_skill（@tool 装饰器写入 TOOLS）</span>
+    return SYSTEM + skills.project_notes() + skills.skills_section()</code></pre>
+<p>EP02 定下的“加工具只改一个文件”在这里兑现：<code>agent.py</code> 对 <code>load_skill</code> 没有任何分支，权限表里登记一行 <code>SAFE</code> 即可。</p>
+
+<h3>旧会话也不会拿到过期菜单</h3>
+<pre><code>messages = load_session("default") or [{"role": "system", "content": ""}]
+<span class="c-com"># 会话里存的是旧 system prompt，用最新的技能列表覆盖第一条</span>
+messages[0] = {"role": "system", "content": build_system()}</code></pre>
+
+<h2>5. 交互 D：技能目录只读</h2>
+<p class="muted">这条在第 1 关硬规则里，排在人工确认之前——<strong>按 y 也放不过</strong>。这里把 <code>ask</code> 固定成“永远 y”来演示这一点。</p>
+
+<div class="card">
+  <label for="wfPath">write_file 的目标路径（工作区 = /home/user/project）</label>
+  <div class="row">
+    <input type="text" id="wfPath" value="skills/git-commit/SKILL.md" style="flex:1 1 320px">
+    <button class="primary" id="wfRun">执行 perms.check</button>
+    <button id="wfReset">换回示例</button>
+  </div>
+  <div class="verdict" id="wfVerdict"></div>
+</div>
+
+<pre><code><span class="c-com"># permissions.py</span>
+SKILLS_DIR = WORKSPACE / "skills"
+
+def _hard_limits(self, name, args):
+    if name in ("read_file", "write_file", "list_dir"):
+        path = args.get("path", ".")
+        p = resolve_in_workspace(path)
+        if p is None:
+            return f"路径 {path!r} 在工作区 {WORKSPACE} 之外，禁止访问。"
+        if name == "write_file" and p.is_relative_to(SKILLS_DIR):
+            return "技能目录是只读的，Agent 不能修改自己的技能。"
+    ...</code></pre>
+
+<p>动机写在源码注释里：<strong>防止注入内容被写成技能后反复触发</strong>。一旦某条恶意指令被写进 <code>SKILL.md</code>，它下次就会以“可信说明”的身份常驻，并且享受第 2 层清理豁免。</p>
+
+<h2>6. 交互 E：技能正文不被第 2 层清掉</h2>
+<p class="muted">EP04 的第 2 层会把旧工具结果换成占位符。技能正文被清掉，模型会写到一半忘记规矩，所以 <code>KEEP_PREFIXES = ("[skill]",)</code> 让它<strong>完全不参与</strong>清理计数。</p>
+
+<div class="card">
+  <div class="row">
+    <button class="primary" id="clearRun">执行 clear_old_tool_results(keep=1)</button>
+    <button id="clearReset">重置消息</button>
+  </div>
+  <div class="msgs" id="clearMsgs"></div>
+  <div class="meta" id="clearMeta"></div>
+</div>
+
+<pre><code>KEEP_PREFIXES = ("[skill]",)   <span class="c-com"># 技能说明被清掉，模型会中途忘记规矩</span>
+
+def clear_old_tool_results(messages, keep=KEEP_RECENT_TOOL_RESULTS):
+    tool_idx = [
+        i for i, m in enumerate(messages)
+        if m["role"] == "tool" and not m["content"].startswith(KEEP_PREFIXES)
+    ]
+    old = tool_idx[:-keep] if keep &gt; 0 else tool_idx
+    for i in old:
+        messages[i]["content"] = PLACEHOLDER</code></pre>
+
+<h2>7. 与前三集的咬合</h2>
+<table>
+  <tr><th>位置</th><th>改动</th><th>原因</th></tr>
+  <tr><td>EP02 工具注册表</td><td><code>skills.py</code> 里 <code>@tool("load_skill", …)</code></td><td>装饰器自动进 <code>TOOLS</code>，主循环零改动</td></tr>
+  <tr><td>EP03 风险分级</td><td><code>TOOL_RISK["load_skill"] = Risk.SAFE</code></td><td>只读，不该每读一次技能弹确认</td></tr>
+  <tr><td>EP03 硬规则</td><td><code>write_file</code> 命中 <code>SKILLS_DIR</code> → 拒绝</td><td>技能目录只读，<code>y</code> 也不能放行</td></tr>
+  <tr><td>EP04 第 2 层</td><td><code>KEEP_PREFIXES = ("[skill]",)</code></td><td>技能正文永久豁免清理</td></tr>
+  <tr><td>EP04 system prompt</td><td><code>messages[0] = build_system()</code></td><td>旧会话不能拿过期技能列表</td></tr>
+</table>
+
+<h2>8. 这版真实的边界</h2>
+<div class="warn">
+<ul>
+  <li><strong>只读保护有缺口</strong>：<code>run_shell</code> 能写工作区任何位置，<code>echo … &gt; skills/x/SKILL.md</code> 完全绕过硬规则。防的是“模型用 write_file 自改技能”这条路，不是完整沙箱。</li>
+  <li><strong>技能内容本身不受信任</strong>：加载后它就是上下文里的指令，没有注入过滤；只读目录只阻断“写入持久化”。</li>
+  <li><strong>技能正文会被第 1 层截断</strong>：<code>load_skill</code> 的结果同样过 <code>truncate_tool_result</code>，超过 4000 字符的 <code>SKILL.md</code> 会丢中间部分。</li>
+  <li><strong>豁免只到第 2 层</strong>：第 3 层摘要压缩会把早期技能正文压掉，长会话里规矩仍可能丢失，需要重新 <code>load_skill</code>。</li>
+  <li><strong>每次调用都扫盘</strong>：<code>discover()</code> 在 <code>build_system</code> 和每次 <code>load_skill</code> 时重扫，跳过坏技能还会重复 <code>print</code>。</li>
+  <li><strong>frontmatter 只支持顶层 key: value</strong>：没有列表、多行语法，缩进键会被误当顶层。</li>
+  <li><strong>启动后新增的技能不进 system prompt</strong>，只能靠模型猜名字 + 实时 <code>discover()</code> 兜底；<code>AGENTS.md</code> 中途修改也不重载。</li>
+  <li>重名技能按路径排序<strong>后者覆盖前者</strong>，无警告。</li>
+</ul>
+</div>
+
+<h2>9. 验证</h2>
+<p><code>uv run pytest -q</code> → 17 passed（权限 6 + 上下文 5 + 技能 6）。临时工作区实测：<code>build_system()</code> 正确省略缺 description 的技能；<code>load_skill("nope")</code> 返回可用列表；<code>write_file → skills/…</code> 在“ask 永远 y”下仍被拒，<code>skills/../skills2/a.md</code> 正常放行；<code>clear_old_tool_results(keep=1)</code> 后 <code>[skill]</code> 原文保留、其余变占位符。</p>
+
+</main>
+
+<script>
+/* ===================== 与源码一致的常量 ===================== */
+const WORKSPACE = '/home/user/project';
+const SKILLS_DIR = WORKSPACE + '/skills';
+const MAX_NOTES_CHARS = 3000;
+const BASE_SYSTEM = '你是一个能使用工具的助手，在用户当前目录下完成任务。必要时调用工具，完成后用简洁的语言汇报结果。';
+const SKILL_MARK = '[skill]';
+
+/* ===================== 数据 ===================== */
+let skills = [
+  {
+    dir: 'git-commit',
+    text: ['---', 'name: git-commit', 'description: 按团队规范写提交信息：类型/简述/为什么', '---', '',
+      '# 提交信息规范', '', '1. 第一行格式：<类型>: <简述>',
+      '2. 类型只能是 feat / fix / docs / refactor / test', '3. 先跑 git diff --staged 再写'].join('\n'),
+    extras: [],
+  },
+  {
+    dir: 'weekly-report',
+    text: ['---', 'name: weekly-report', 'description: 按固定模板整理本周工作，生成周报', '---', '',
+      '# 周报模板', '', '1. 本周完成', '2. 数据与影响', '3. 下周计划', '', '模板见 template.md'].join('\n'),
+    extras: ['template.md'],
+  },
+  {
+    dir: 'broken',
+    text: ['---', 'name: broken', '---', '', '这份技能没有 description，discover() 会跳过它。'].join('\n'),
+    extras: [],
+  },
+];
+let enabled = new Set(['git-commit', 'weekly-report', 'broken']);
+
+/* ===================== 源码逻辑复刻 ===================== */
+function parseSkill(text) {
+  const lines = text.split(/\r?\n/);
+  if (!lines.length || lines[0].trim() !== '---') return [{}, text.trim()];
+  const meta = {};
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === '---') return [meta, lines.slice(i + 1).join('\n').trim()];
+    const idx = line.indexOf(':');
+    if (idx >= 0) meta[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  return [{}, text.trim()];   /* 没有闭合的 ---，当作没有 frontmatter */
+}
+
+function discover() {
+  const found = {};
+  for (const s of skills) {
+    if (!enabled.has(s.dir)) continue;
+    const [meta] = parseSkill(s.text);
+    const name = meta.name || s.dir;
+    if (!meta.description) continue;          /* 跳过 + 打印提示 */
+    found[name] = { description: meta.description, dir: s.dir, extras: s.extras };
+  }
+  return found;
+}
+
+function skillsSection(found) {
+  const names = Object.keys(found);
+  if (!names.length) return '';
+  const lines = ['', '## 可用技能',
+    '下面只列出技能的名字和用途。当任务和某个技能的用途匹配时，先调用 load_skill 读取完整说明，再按说明执行。'];
+  for (const n of names) lines.push(`- ${n}：${found[n].description}`);
+  return lines.join('\n');
+}
+
+function projectNotes(notes) {
+  const text = notes.slice(0, MAX_NOTES_CHARS);
+  if (!text.trim()) return '';
+  return `\n\n## 项目说明（来自 AGENTS.md）\n${text}`;
+}
+
+function buildSystem(notes) {
+  const found = discover();
+  return BASE_SYSTEM + projectNotes(notes) + skillsSection(found);
+}
+
+function findSkillByName(name) {
+  const found = discover();
+  if (!(name in found)) {
+    const avail = Object.keys(found).join(', ') || '无';
+    return { ok: false, text: `Error: 没有名为 '${name}' 的技能，可用：${avail}` };
+  }
+  const f = found[name];
+  const s = skills.find(x => x.dir === f.dir);
+  const [, body] = parseSkill(s.text);
+  const rel = `skills/${s.dir}`;
+  const note = s.extras.length ? `\n\n（技能目录 ${rel}/ 下还有：${s.extras.join(', ')}）` : '';
+  return { ok: true, text: `${SKILL_MARK} ${name}\n${body}${note}`, body, extras: s.extras };
+}
+
+function truncateToolResult(text, limit = 4000) {
+  if (text.length <= limit) return text;
+  const half = Math.floor(limit / 2);
+  return `${text.slice(0, half)}\n...[中间省略 ${text.length - limit} 字符]...\n${text.slice(-half)}`;
+}
+
+/* ===================== 渲染：A ===================== */
+const $ = (id) => document.getElementById(id);
+
+function renderSkills() {
+  const box = $('skillList');
+  box.innerHTML = '';
+  for (const s of skills) {
+    const [meta] = parseSkill(s.text);
+    const name = meta.name || s.dir;
+    const skip = enabled.has(s.dir) && !meta.description;
+
+    const row = document.createElement('div');
+    row.className = 'skill-row' + (skip ? ' skip' : '');
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = enabled.has(s.dir);
+    cb.title = '是否被 discover() 收录';
+    cb.addEventListener('change', () => {
+      if (cb.checked) enabled.add(s.dir); else enabled.delete(s.dir);
+      renderAll();
+    });
+
+    const info = document.createElement('div');
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = `skills/${s.dir}/SKILL.md`;
+    const ds = document.createElement('div');
+    ds.className = 'ds';
+    ds.textContent = meta.description
+      ? (name !== s.dir ? `name: ${name} · ` : '') + meta.description
+      : '✗ 缺少 description → discover() 跳过（打印提示，不收录）';
+    info.append(nm, ds);
+
+    const del = document.createElement('button');
+    del.textContent = '删除';
+    del.className = 'danger';
+    del.addEventListener('click', () => {
+      skills = skills.filter(x => x !== s);
+      enabled.delete(s.dir);
+      renderAll();
+    });
+
+    row.append(cb, info, del);
+    box.appendChild(row);
+  }
+}
+
+function renderPrompt() {
+  const prompt = buildSystem($('notes').value);
+  $('prompt').textContent = prompt;
+  const found = discover();
+  const fullChars = skills.reduce((n, s) => n + parseSkill(s.text)[1].length, 0);
+  const listed = Object.keys(found).length;
+  $('promptMeta').innerHTML =
+    `system prompt <b>${prompt.length}</b> 字符 ≈ <b>${Math.round(prompt.length / 2)}</b> token · ` +
+    `收录技能 <b>${listed}</b> 个，目录占 <b>${skillsSection(found).length}</b> 字符 · ` +
+    `（若把全部技能正文塞进 prompt：约 ${fullChars} 字符，且每轮都付费）`;
+}
+
+/* ===================== 渲染：B ===================== */
+function renderParse() {
+  const text = $('skillText').value;
+  const [meta, body] = parseSkill(text);
+  const hasFm = Object.keys(meta).length > 0;
+  $('parseMeta').textContent = hasFm ? JSON.stringify(meta, null, 2) : '{}   （没有可用 frontmatter）';
+  $('parseBody').textContent = body || '（空）';
+
+  const notes = [];
+  if (!text.trim()) notes.push('<span class="bad">✗ 空文件</span>');
+  else if (!text.split(/\r?\n/)[0].trim().startsWith('---')) notes.push('<span class="bad">✗ 第一行不是 ---：整体当作正文返回</span>');
+  else if (!hasFm) notes.push('<span class="bad">✗ 没有闭合的 ---：frontmatter 解析失败，整体当作正文</span>');
+  else {
+    notes.push('<span class="ok">✓ frontmatter 解析成功</span>');
+    if (!('name' in meta)) notes.push('<span class="bad">! 缺 name → discover() 退回目录名</span>');
+    if (!('description' in meta)) notes.push('<span class="bad">✗ 缺 description → discover() 跳过该技能</span>');
+    else if (meta.description.includes(':')) notes.push('<span class="ok">✓ description 里的冒号保留了（partition 只切第一个）</span>');
+  }
+  $('parseDiag').innerHTML = notes.join('<br>');
+}
+
+/* ===================== 渲染：C ===================== */
+let loaded = [];        /* role=tool 消息 */
+let lastLoad = null;
+
+function renderLoadButtons() {
+  const box = $('loadBtns');
+  box.innerHTML = '';
+  const found = discover();
+  for (const name of Object.keys(found)) {
+    const b = document.createElement('button');
+    b.className = 'primary';
+    b.textContent = `load_skill("${name}")`;
+    b.addEventListener('click', () => {
+      const r = findSkillByName(name);
+      lastLoad = r;
+      $('loadOut').textContent = r.text;
+      $('loadOut').className = 'out good';
+      loaded.push({ role: 'tool', content: truncateToolResult(r.text), _skill: true, _raw: r.text.length });
+      renderLoaded();
+      $('msgMeta').textContent = `权限：load_skill 在 TOOL_RISK 中登记为 SAFE → 直接放行，不弹确认。结果进入 messages 前还会过 truncate_tool_result(4000)，本次 ${r.text.length} 字符${r.text.length > 4000 ? '（会被截断）' : '（未截断）'}。`;
+    });
+    box.appendChild(b);
+  }
+  const bad = document.createElement('button');
+  bad.textContent = 'load_skill("code-review")';
+  bad.addEventListener('click', () => {
+    const r = findSkillByName('code-review');
+    lastLoad = r;
+    $('loadOut').textContent = r.text;
+    $('loadOut').className = 'out bad';
+    $('msgMeta').textContent = '未知技能：返回 Error 文本（永远是字符串，不抛异常），模型可据此换名字或自己写。';
+  });
+  box.appendChild(bad);
+}
+
+function renderLoaded() {
+  const box = $('msgList');
+  box.innerHTML = '';
+  if (!loaded.length) {
+    box.innerHTML = '<div class="msg"><span class="role">—</span><span>（还没有 tool 消息）</span><span></span></div>';
+    return;
+  }
+  for (const m of loaded) {
+    const row = document.createElement('div');
+    row.className = 'msg tool' + (m._skill ? ' skill' : '');
+    const role = document.createElement('span');
+    role.className = 'role';
+    role.textContent = m.role;
+    const c = document.createElement('code');
+    c.className = 'content';
+    c.textContent = m.content;
+    const mk = document.createElement('span');
+    mk.className = 'mk';
+    mk.textContent = m._skill ? `[skill] · ${m.content.length} 字符` : '';
+    row.append(role, c, mk);
+    box.appendChild(row);
+  }
+}
+
+/* ===================== 渲染：D 只读闸门 ===================== */
+function resolveInWorkspace(input) {
+  let s = String(input || '.');
+  if (s.startsWith('~')) s = '/home/user' + s.slice(1);
+  const abs = s.startsWith('/') ? s : WORKSPACE + '/' + s;
+  const parts = [];
+  for (const seg of abs.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  const norm = '/' + parts.join('/');
+  return { norm, inside: norm === WORKSPACE || norm.startsWith(WORKSPACE + '/') };
+}
+
+function runWriteCheck() {
+  const path = $('wfPath').value;
+  const p = resolveInWorkspace(path);
+  const v = $('wfVerdict');
+  v.style.display = 'block';
+  if (!p.inside) {
+    v.className = 'verdict deny';
+    v.textContent = `[权限拒绝] 路径 ${JSON.stringify(path)} 在工作区 ${WORKSPACE} 之外，禁止访问。\n（第 1 关硬规则，ask 根本没被调用）`;
+    return;
+  }
+  if (p.norm === SKILLS_DIR || p.norm.startsWith(SKILLS_DIR + '/')) {
+    v.className = 'verdict deny';
+    v.textContent = `[权限拒绝] 技能目录是只读的，Agent 不能修改自己的技能。\nresolve("${path}") → ${p.norm}\n（第 1 关硬规则；即使 ask 返回 y 也放不过）`;
+    return;
+  }
+  v.className = 'verdict allow';
+  v.textContent = `放行路径检查 → resolve("${path}") → ${p.norm}\n（write_file 仍是 CONFIRM：接下来会弹人工确认；本页的 ask 固定返回 y，所以显示为已授权）`;
+}
+
+/* ===================== 渲染：E 清理豁免 ===================== */
+let clearMsgs = [];
+function resetClearMsgs() {
+  clearMsgs = [
+    { role: 'tool', content: '[skill] git-commit\n# 提交信息规范\n1. 第一行 <类型>: <简述>', _skill: true },
+    { role: 'tool', content: 'row 00001: 文件内容样例\n'.repeat(60).slice(0, 900) },
+    { role: 'tool', content: 'row 00002: 文件内容样例\n'.repeat(60).slice(0, 900) },
+    { role: 'tool', content: 'row 00003: 文件内容样例\n'.repeat(60).slice(0, 900) },
+    { role: 'tool', content: 'row 00004: 文件内容样例\n'.repeat(60).slice(0, 900) },
+    { role: 'tool', content: 'row 00005: 最新一次结果' },
+  ];
+  $('clearMeta').textContent = '6 条 tool 消息：1 条 [skill] 正文 + 5 条普通工具结果。clear_old_tool_results(keep=1) 只会考虑普通工具结果。';
+  renderClear();
+}
+
+function renderClear() {
+  const box = $('clearMsgs');
+  box.innerHTML = '';
+  clearMsgs.forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'msg tool' + (m._skill ? ' skill' : '') + (m.content === '[旧工具结果已清理，如需要请重新调用工具]' ? ' cleared' : '');
+    const role = document.createElement('span');
+    role.className = 'role';
+    role.textContent = 'tool';
+    const c = document.createElement('code');
+    c.className = 'content';
+    c.textContent = m.content;
+    const mk = document.createElement('span');
+    mk.className = 'mk';
+    mk.textContent = `#${i + 1}` + (m._skill ? ' · 豁免' : '');
+    row.append(role, c, mk);
+    box.appendChild(row);
+  });
+}
+
+function runClear() {
+  const PLACEHOLDER = '[旧工具结果已清理，如需要请重新调用工具]';
+  const keep = 1;
+  const idx = clearMsgs
+    .map((m, i) => (m.role === 'tool' && !m.content.startsWith(SKILL_MARK) ? i : -1))
+    .filter(i => i >= 0);
+  const old = keep > 0 ? idx.slice(0, Math.max(0, idx.length - keep)) : idx;
+  for (const i of old) clearMsgs[i].content = PLACEHOLDER;
+  renderClear();
+  $('clearMeta').textContent =
+    `clear_old_tool_results(keep=${keep})：普通工具结果 ${idx.length} 条，替换 ${old.length} 条为占位符；` +
+    `[skill] 消息不参与清理（KEEP_PREFIXES），原样保留。`;
+}
+
+/* ===================== 事件绑定 ===================== */
+$('notes').addEventListener('input', () => { renderPrompt(); });
+$('skillText').addEventListener('input', renderParse);
+$('addSkill').addEventListener('click', () => {
+  const dir = ($('newName').value || '').trim();
+  const desc = ($('newDesc').value || '').trim();
+  if (!dir) return;
+  const text = ['---', `name: ${dir}`, `description: ${desc}`, '---', '', `# ${dir}`, '', '（正文）'].join('\n');
+  skills.push({ dir, text, extras: [] });
+  enabled.add(dir);
+  $('newName').value = '';
+  $('newDesc').value = '';
+  renderAll();
+});
+$('wfRun').addEventListener('click', runWriteCheck);
+$('wfReset').addEventListener('click', () => {
+  $('wfPath').value = 'skills/git-commit/SKILL.md';
+  $('wfVerdict').style.display = 'none';
+});
+$('clearRun').addEventListener('click', runClear);
+$('clearReset').addEventListener('click', resetClearMsgs);
+
+function renderAll() {
+  renderSkills();
+  renderPrompt();
+  renderLoadButtons();
+  renderLoaded();
+}
+
+renderAll();
+renderParse();
+resetClearMsgs();
+</script>
+</body>
+</html>

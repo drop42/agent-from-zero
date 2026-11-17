@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP10 计划 · 交互式讲解</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6572; --border:#dfe3e8; --card:#fff;
+    --accent:#2563eb; --safe:#15803d; --confirm:#b45309; --deny:#b91c1c;
+    --safe-bg:#e9f7ef; --confirm-bg:#fdf3e2; --deny-bg:#fdeaea; --code-bg:#f2f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --fg:#e6e8eb; --muted:#98a2b3; --border:#272d36; --card:#151a21;
+      --accent:#7ea6ff; --safe:#5ed08b; --confirm:#f0b46a; --deny:#f2837f;
+      --safe-bg:#12251a; --confirm-bg:#2a2013; --deny-bg:#2a1717; --code-bg:#1b2129;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:1000px; margin:0 auto}
+  h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  h2{font-size:19px; margin:44px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border)}
+  h3{font-size:15px; margin:22px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted); font-size:13.5px; margin:0}
+  .lede{font-size:16px}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:.9em}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; margin:10px 0; line-height:1.6}
+  pre code{background:none; padding:0}
+  .c-com{color:var(--muted)}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:14px}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px; white-space:nowrap}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin:12px 0}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block; padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:1px}
+  .tag.safe{background:var(--safe-bg); color:var(--safe)}
+  .tag.confirm{background:var(--confirm-bg); color:var(--confirm)}
+  .tag.deny{background:var(--deny-bg); color:var(--deny)}
+  .note{border-left:3px solid var(--accent); padding:6px 14px; margin:14px 0; color:var(--muted); background:var(--code-bg); border-radius:0 6px 6px 0}
+  .warn{border-left:3px solid var(--deny); padding:6px 14px; margin:14px 0; background:var(--deny-bg); border-radius:0 6px 6px 0}
+  ul{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 6px}
+  .flow .box{background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5}
+  .flow .box b{display:block; margin-bottom:2px}
+  .flow .box.hot{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+  label{display:block; font-size:13px; color:var(--muted); margin:10px 0 4px}
+  input,select,button{font:inherit; color:inherit}
+  input[type=text],select{width:100%; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:8px 10px}
+  button{cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:7px; padding:7px 13px; font-size:13.5px}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{color:#fff; filter:brightness(1.08)}
+  button.danger{border-color:var(--deny); color:var(--deny)}
+  button.small{padding:4px 9px; font-size:12.5px}
+  button:disabled{opacity:.45; cursor:default}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px}
+  .split{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px}
+  @media (max-width:880px){ .split{grid-template-columns:1fr} }
+
+  .step{display:grid; grid-template-columns:auto 1fr 130px auto; gap:8px; align-items:center; padding:6px 0; border-bottom:1px dashed var(--border)}
+  .step:last-child{border-bottom:none}
+  .step .n{font-family:ui-monospace,Consolas,monospace; color:var(--muted); font-size:12px}
+  .planout{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; white-space:pre-wrap; margin:10px 0}
+  .msgs{border:1px solid var(--border); border-radius:9px; overflow:hidden; margin:10px 0}
+  .msg{display:grid; grid-template-columns:64px 1fr auto; gap:8px; padding:7px 12px; border-bottom:1px solid var(--border); font-size:12.5px; align-items:start}
+  .msg:last-child{border-bottom:none}
+  .msg .role{font-family:ui-monospace,Consolas,monospace; color:var(--muted); font-weight:600}
+  .msg .content{white-space:pre-wrap; word-break:break-word; color:var(--muted); font-family:ui-monospace,Consolas,monospace; font-size:12px}
+  .msg .mk{font-size:11px; color:var(--muted); white-space:nowrap}
+  .msg.old{opacity:.55}
+  .msg.new{background:var(--safe-bg)}
+
+  .out{background:var(--code-bg); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; white-space:pre-wrap; word-break:break-word; min-height:52px; max-height:220px; overflow:auto}
+  .out.good{border-color:var(--safe); background:var(--safe-bg)}
+  .out.bad{border-color:var(--deny); background:var(--deny-bg)}
+  .verdict{margin-top:10px; border-radius:8px; padding:10px 12px; border:1px solid var(--border); font-size:13px; white-space:pre-wrap; display:none}
+  .verdict.allow{background:var(--safe-bg); border-color:var(--safe)}
+  .verdict.deny{background:var(--deny-bg); border-color:var(--deny)}
+
+  .modebar{display:flex; justify-content:space-between; align-items:center; gap:10px; border:1px solid var(--border); border-radius:9px; padding:10px 14px; background:var(--card); font-size:13.5px}
+  .modebar.plan{background:var(--confirm-bg); border-color:var(--confirm)}
+  .dot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--safe); margin-right:6px}
+  .modebar.plan .dot{background:var(--confirm)}
+  .toolrow{display:grid; grid-template-columns:1fr 90px auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px dashed var(--border); font-size:13px}
+  .toolrow:last-child{border-bottom:none}
+  .toolrow .nm{font-family:ui-monospace,Consolas,monospace}
+  .toolrow .res{color:var(--muted); font-size:12.5px; grid-column:2 / 4}
+  .asks{border:1px solid var(--border); border-radius:9px; background:var(--card); padding:4px 12px; margin:10px 0; font-size:12.5px; max-height:160px; overflow:auto}
+  .asks .a{padding:5px 0; border-bottom:1px dashed var(--border); font-family:ui-monospace,Consolas,monospace}
+  .asks .a:last-child{border-bottom:none}
+  .checks{display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted)}
+  .checks label{display:inline-flex; gap:5px; align-items:center; margin:6px 0 0}
+  .checks input{width:15px; height:15px; accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EP10 计划：先说要做什么，再动手</h1>
+<p class="sub">单页讲解 · 对应提交 <code>e7c650c</code> · 代码：<code>planning.py</code> / <code>permissions.py</code> / <code>agent.py</code></p>
+
+<p class="lede">两个独立的东西：<strong>待办清单</strong>让“做到哪了”出现在上下文里；<strong>计划模式</strong>让“动手前先给人看方案”变成代码强制，而不是 prompt 里的请求。</p>
+
+<h2>1. 两个机制，各管一件事</h2>
+
+<div class="flow">
+  <div class="box"><b>① 用户触发</b><code>/plan &lt;任务&gt;</code> → <code>perms.mode = "plan"</code></div>
+  <div class="box hot"><b>② 强制只读</b>非 SAFE、非 <code>submit_plan</code> → 直接拒绝，不弹确认</div>
+  <div class="box"><b>③ 记录清单</b><code>update_plan</code> SAFE，只留最新一版</div>
+  <div class="box"><b>④ 提交审批</b><code>submit_plan</code> CONFIRM，<code>y</code> 后回到 normal</div>
+</div>
+
+<table>
+  <tr><th></th><th><code>update_plan</code></th><th>计划模式</th></tr>
+  <tr><td>风险</td><td>SAFE</td><td>由 <code>/plan</code> 设置 <code>perms.mode</code></td></tr>
+  <tr><td>谁触发</td><td>模型（想写就写）</td><td><strong>只能用户</strong>，模型没有进入工具</td></tr>
+  <tr><td>作用</td><td>把步骤写进上下文</td><td>拦截所有有副作用的工具</td></tr>
+  <tr><td>退出</td><td>—</td><td><code>submit_plan</code> 被批准</td></tr>
+</table>
+
+<h2>2. 交互 A：待办清单与版本替换</h2>
+<p class="muted">
+编辑步骤、换状态，点“调用 update_plan”。校验规则与源码一致：不能为空、status 必须是三种之一、同一时间最多一个 <code>in_progress</code>。成功时<strong>上下文里的旧计划会被原地替换成一句占位</strong>，只保留最新一版。
+</p>
+
+<div class="card">
+  <label style="margin-top:0">steps（每次传完整列表）</label>
+  <div id="stepsBox"></div>
+  <div class="row">
+    <button id="addStep">添加步骤</button>
+    <button class="primary" id="updatePlan">调用 update_plan(steps)</button>
+    <button id="resetPlan">重置</button>
+  </div>
+
+  <div class="split" style="margin-top:14px">
+    <div>
+      <label style="margin-top:0">返回给模型的内容</label>
+      <div class="planout" id="planOut">（还没调用）</div>
+    </div>
+    <div>
+      <label style="margin-top:0">上下文里的 <code>[plan]</code> 消息（旧版会被替换）</label>
+      <div class="msgs" id="planMsgs"><div class="msg"><span class="role">—</span><span class="content">（还没有）</span><span></span></div></div>
+      <div class="muted" style="font-size:12.5px">Session.plan = <code id="sessionPlan">[]</code></div>
+    </div>
+  </div>
+</div>
+
+<pre><code>STATUS = {"pending": "[ ]", "in_progress": "[→]", "completed": "[x]"}
+PLAN_MARK = "[plan]"
+OLD_PLAN = "[plan] 这是旧版计划，已被后面的版本取代"
+
+def update_plan(steps: list[dict]) -&gt; str:
+    if not steps:
+        return "Error: steps 不能为空"
+    bad = [s for s in steps if s.get("status") not in STATUS or not s.get("step")]
+    if bad:
+        return f"Error: 步骤格式不对：{bad[0]}，status 只能是 {', '.join(STATUS)}"
+    if sum(s["status"] == "in_progress" for s in steps) &gt; 1:
+        return "Error: 同一时间最多一个步骤是 in_progress"
+    session = _session()
+    session.plan = steps
+    <span class="c-com"># 旧版本的计划在上下文里已经没用了，换成一句话，只留最新一版</span>
+    for m in session.messages:
+        if m["role"] == "tool" and m["content"].startswith(PLAN_MARK):
+            m["content"] = OLD_PLAN
+    done = sum(s["status"] == "completed" for s in steps)
+    return f"{PLAN_MARK} 当前计划（{done}/{len(steps)} 完成）\n{render(steps)}"</code></pre>
+<h2>3. 交互 B：计划模式是代码强制的</h2>
+<p class="muted">
+点 <code>/plan</code> 进入计划模式，然后逐个调工具。注意三件事：① 有副作用的调用<strong>直接被拒，不会弹确认</strong>；② 之前按过 <code>a</code>（一直允许）也绕不过；③ <code>submit_plan</code> 会走确认界面，<code>y</code> 之后才退出计划模式。
+</p>
+
+<div class="card">
+  <div class="modebar" id="modeBar">
+    <span><span class="dot"></span>perms.mode = <code id="modeVal">normal</code></span>
+    <span class="muted" id="modeHint">普通模式：写操作走第 3 关人工确认</span>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="enterPlan">模拟用户发送：/plan 修一下权限检查</button>
+    <button id="resetMode">重置</button>
+    <label class="checks" style="margin:0">
+      <label><input type="checkbox" id="preAuth"> 之前对 write_file 按过 a（always_allowed）</label>
+    </label>
+  </div>
+
+  <div style="margin-top:10px" id="toolRows"></div>
+
+  <div class="verdict" id="modeVerdict"></div>
+
+  <label>ask() 调用记录（拒绝路径不该出现在这里）</label>
+  <div class="asks" id="askLog"><div class="a muted">（还没有 ask 调用）</div></div>
+
+  <div id="confirmBox" style="display:none; margin-top:12px; border:1px dashed var(--confirm); background:var(--confirm-bg); border-radius:9px; padding:12px 14px">
+    <b>第 3 关确认：submit_plan</b>
+    <div class="muted" style="font-size:12.5px">确认界面展示计划全文（render_call 对 submit_plan 不截断）</div>
+    <pre id="confirmPlan" style="background:rgba(0,0,0,.06)"></pre>
+    <label for="denyReason" style="margin-top:4px">拒绝原因（可选）</label>
+    <input type="text" id="denyReason" placeholder="如：先补一个回滚方案">
+    <div class="row">
+      <button class="primary" id="approve">y 批准</button>
+      <button class="danger" id="reject">n 拒绝</button>
+    </div>
+  </div>
+</div>
+
+<pre><code>class PermissionManager:
+    def __init__(self, ask=None):
+        self.always_allowed: set[str] = set()
+        self.mode = "normal"  <span class="c-com"># "plan" 时只能读，由代码强制</span>
+
+    def check(self, name: str, args: dict) -&gt; Decision:
+        <span class="c-com"># 第 1 关：硬规则</span>
+        reason = self._hard_limits(name, args)
+        if reason:
+            return Decision(False, reason)
+
+        <span class="c-com"># 第 2 关：风险分级</span>
+        risk = TOOL_RISK.get(name, Risk.CONFIRM)
+        <span class="c-com"># 计划模式下，除了提交计划，一切有副作用的操作都拒绝，问都不问</span>
+        if self.mode == "plan" and risk is not Risk.SAFE and name != "submit_plan":
+            return Decision(False,
+                "当前是计划模式，只能读和调查。想好后调用 submit_plan 提交计划，批准后才能动手。")
+        if risk is Risk.DENY:
+            return Decision(False, f"工具 {name} 被策略禁用。")
+        if risk is Risk.SAFE or name in self.always_allowed:
+            return Decision(True)
+
+        <span class="c-com"># 第 3 关：人工确认</span>
+        return self._confirm(name, args)</code></pre>
+
+<p>为什么必须放在 <code>always_allowed</code> <strong>之前</strong>：那是个“本会话一直允许”的集合。如果先判它，之前按过 <code>a</code> 的工具就能在计划模式下照常执行，模式只剩一个摆设。测试里专门先 <code>a</code> 放行 <code>write_file</code>，再进 plan 模式，同一个调用被拒。</p>
+
+<h3>审批：submit_plan</h3>
+<pre><code>@tool("submit_plan", "计划模式下使用：提交完整的执行计划给用户审批。…")
+def submit_plan(plan: str) -&gt; str:
+    <span class="c-com"># 能走到这里，说明用户已经在确认界面看过计划并按了 y（submit_plan 是 CONFIRM 级）</span>
+    session = _session()
+    if session.perms.mode != "plan":
+        return "Error: 当前不在计划模式，直接执行即可"
+    session.perms.mode = "normal"
+    return ("用户批准了计划。已退出计划模式，现在按计划执行；"
+            "执行中如果需要偏离计划，先说明原因。")</code></pre>
+
+<p>批准的动作就是那个 <code>y</code>：函数被调用时用户已经点过；<code>n</code> 时函数根本不会执行，计划模式保留，模型收到带原因的拒绝继续改。确认界面专门为它渲染全文：</p>
+
+<pre><code>def render_call(name, args, max_chars=400):
+    if name == "run_shell":
+        return f"  $ {args.get('command', '')}"
+    if name == "submit_plan":  <span class="c-com"># 计划全文都要给人看</span>
+        return indent(args.get("plan", ""), "  ")
+    if name == "write_file":
+        ...  <span class="c-com"># 这个才截 400 字符</span></code></pre>
+
+<h2>4. 交互 C：子 Agent 只能继承“只读”，不能继承“批准”</h2>
+<p class="muted">
+计划模式下派子 Agent：<code>sub.perms.mode = parent.perms.mode</code>，所以子 Agent 也只能读；同时 <code>submit_plan</code> 被加进 <code>NEVER_FOR_SUB</code>，防止它自己提交计划、自己退出计划模式。
+</p>
+
+<div class="card">
+  <div class="modebar" id="subModeBar">
+    <span>父会话 mode = <code id="parentModeVal">normal</code></span>
+    <span class="muted">子会话 mode = <code id="subModeVal">—</code></span>
+  </div>
+  <div class="row">
+    <button class="primary" id="spawnSub">delegate(task, kind="worker")</button>
+    <button id="resetSub">重置</button>
+  </div>
+  <div class="out" id="subOut" style="margin-top:10px">（还没派出）</div>
+</div>
+
+<pre><code><span class="c-com"># subagent.py</span>
+NEVER_FOR_SUB = {
+    "delegate", "delegate_parallel",
+    "schedule_task", "cancel_task", "list_tasks",
+    "submit_plan",   <span class="c-com"># 计划只能由主 Agent 提交</span>
+}
+
+def _spawn(task, kind, parent, client, model, log, idx=None) -&gt; str:
+    sub = Session(..., tools=toolset(kind), system=SUB_SYSTEM, depth=parent.depth + 1)
+    sub.perms.mode = parent.perms.mode  <span class="c-com"># 计划模式下派出去的子 Agent 也只能读</span>
+    ...</code></pre>
+
+<p>如果只继承 mode 而不屏蔽 <code>submit_plan</code>，子 Agent 就能自己提交一份“计划”、拿到批准、再回头写文件——授权链断在子会话里，主 Agent 和用户都不知情。</p>
+
+<h2>5. 入口：进不进计划模式由人决定</h2>
+
+<pre><code><span class="c-com"># agent.py（终端 REPL）</span>
+if q.startswith("/plan "):  <span class="c-com"># 第 10 课：进不进计划模式，由人决定</span>
+    print("\n" + run(session, planning.enter_plan_mode(session, q[6:]), client) + "\n")
+    session.save()
+    continue
+
+<span class="c-com"># bot.py（Telegram）</span>
+if text.startswith("/plan "):
+    text = planning.enter_plan_mode(s, text[6:])</code></pre>
+
+<pre><code>PLAN_MODE_PREFIX = (
+    "[计划模式] 先调查，不要修改任何东西（有副作用的工具会被拒绝）。"
+    "想清楚之后调用 submit_plan 提交一份分步骤的计划，等用户批准后再执行。\n任务："
+)
+
+def enter_plan_mode(session, task: str) -&gt; str:
+    """由用户触发（/plan 任务），不是给模型的工具：进不进计划模式，由人决定。"""
+    session.perms.mode = "plan"
+    return PLAN_MODE_PREFIX + task</code></pre>
+
+<p>注意前缀是写给<strong>模型</strong>的提示，真正的约束仍然是权限层——模型无视这句话也改不了文件，只会收到拒绝。</p>
+
+<h2>6. 这版真实的边界</h2>
+<div class="warn">
+<ul>
+  <li><strong>没有“取消计划模式”的命令</strong>：用户只能等模型提交计划，再按 <code>n</code> / <code>y</code>。模型一直不提交，这个会话就一直只读，直到重启进程或 Telegram 里 <code>/reset</code>。</li>
+  <li><strong><code>mode</code> 不落盘</strong>：<code>Session.save()</code> 只写 messages；重启后计划模式自动消失（既是缺点也是逃生通道）。</li>
+  <li><strong><code>/plan</code> 必须带空格</strong>：单发 <code>/plan</code> 会被当成普通消息交给模型；<code>agent.main</code> 的单次任务（argv）分支完全不解析 <code>/plan</code>。</li>
+  <li><strong><code>update_plan</code> 不强制</strong>：普通模式下也能调，也可以一次都不调；源码没有“三步以上任务必须先写计划”的硬约束。</li>
+  <li><strong>清单不落盘</strong>：<code>session.plan</code> 只在内存；重启后为空，messages 里的 <code>[plan]</code> 文本还在。</li>
+  <li><strong>第 2 层会清掉计划消息</strong>：<code>KEEP_PREFIXES</code> 只豁免 <code>[skill]</code>，旧的 <code>[plan]</code> 工具结果到点会变成占位符；内存里的 <code>session.plan</code> 仍是最新版，但模型看不到了。</li>
+  <li><strong>旧版替换的连锁</strong>：<code>OLD_PLAN</code> 也以 <code>[plan]</code> 开头，后续每次 update 都会把它再“替换”成同样的文本——无害，但每轮都扫全量 messages。</li>
+  <li><strong><code>submit_plan</code> 在普通模式下也有说明书</strong>：它是 CONFIRM 而不是 NEVER，误调会返回 <code>Error: 当前不在计划模式</code>；如果用户在确认面板上按了 <code>n</code>，模式保留。</li>
+  <li><strong><code>a</code> 的细节</strong>：<code>submit_plan</code> 不在 <code>REMEMBERABLE</code>，终端不提供 <code>a</code>；但注入的 <code>ask</code> 若返回 <code>a</code>，EP03 的 <code>_confirm</code> 仍会当作一次性放行。</li>
+  <li><strong>计划模式与 SAFE 工具</strong>：<code>delegate</code> / <code>delegate_parallel</code> 本身是 SAFE，所以计划模式下仍能派只读子 Agent 去调查——符合“先调查”的定位，但也意味着并行调查不被限制（受 EP09 的 3 个上限约束）。</li>
+</ul>
+</div>
+
+<h2>7. 验证</h2>
+<p><code>uv run pytest -q</code> → 47 passed（前九集 41 + 计划 6）：计划模式挡住“已一直允许”的写操作、拒绝路径不调用 <code>ask</code>、清单校验与旧版替换、<code>submit_plan</code> 的模式要求与批准后回到 normal、确认界面展示计划全文、子 Agent 的 <code>NEVER_FOR_SUB</code> 包含 <code>submit_plan</code>。</p>
+
+</main>
+<script>
+/* ===================== 通用 ===================== */
+const $ = (id) => document.getElementById(id);
+const STATUS = { pending: '[ ]', in_progress: '[→]', completed: '[x]' };
+const PLAN_MARK = '[plan]';
+const OLD_PLAN = '[plan] 这是旧版计划，已被后面的版本取代';
+const RISK = {
+  read_file: 'safe', update_plan: 'safe', list_dir: 'safe',
+  write_file: 'confirm', run_shell: 'confirm', fetch_url: 'confirm', submit_plan: 'confirm',
+};
+
+/* ===================== 2. 待办清单 ===================== */
+let steps = [
+  { step: '读 README 和 src 结构', status: 'completed' },
+  { step: '改 permissions.py 的计划模式判断', status: 'in_progress' },
+  { step: '补测试并跑 pytest', status: 'pending' },
+];
+let planMsgs = [];       // {content, old}
+let sessionPlan = [];
+
+function renderSteps() {
+  const box = $('stepsBox');
+  box.innerHTML = '';
+  steps.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'step';
+
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = String(i + 1);
+
+    const txt = document.createElement('input');
+    txt.type = 'text';
+    txt.value = s.step;
+    txt.placeholder = '步骤说明';
+    txt.addEventListener('input', () => { s.step = txt.value; });
+
+    const sel = document.createElement('select');
+    for (const k of ['pending', 'in_progress', 'completed', 'bad']) {
+      const o = document.createElement('option');
+      o.value = k;
+      o.textContent = k === 'bad' ? 'bad（非法）' : `${k} ${STATUS[k] || ''}`;
+      if (s.status === k) o.selected = true;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change', () => { s.status = sel.value; });
+
+    const del = document.createElement('button');
+    del.className = 'danger small';
+    del.textContent = '删除';
+    del.addEventListener('click', () => { steps.splice(i, 1); renderSteps(); });
+
+    row.append(n, txt, sel, del);
+    box.appendChild(row);
+  });
+}
+
+function renderPlanMsgs() {
+  const box = $('planMsgs');
+  box.innerHTML = '';
+  if (!planMsgs.length) {
+    box.innerHTML = '<div class="msg"><span class="role">—</span><span class="content">（还没有）</span><span></span></div>';
+  }
+  planMsgs.forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'msg ' + (m.old ? 'old' : 'new');
+    row.innerHTML = `<span class="role">tool</span><span class="content"></span><span class="mk">${m.old ? '被取代' : i === planMsgs.length - 1 ? '最新' : ''}</span>`;
+    row.querySelector('.content').textContent = m.content;
+    box.appendChild(row);
+  });
+  $('sessionPlan').textContent = JSON.stringify(sessionPlan);
+}
+
+function updatePlan() {
+  const out = $('planOut');
+  const set = (text, cls) => { out.className = 'planout ' + (cls || ''); out.textContent = text; };
+
+  if (!steps.length) { set('Error: steps 不能为空', 'bad'); return; }
+  const bad = steps.find(s => !(s.status in STATUS) || !String(s.step).trim());
+  if (bad) {
+    set(`Error: 步骤格式不对：${JSON.stringify(bad)}，status 只能是 pending, in_progress, completed`, 'bad');
+    return;
+  }
+  if (steps.filter(s => s.status === 'in_progress').length > 1) {
+    set('Error: 同一时间最多一个步骤是 in_progress', 'bad');
+    return;
+  }
+
+  for (const m of planMsgs) m.content = OLD_PLAN;
+  for (const m of planMsgs) m.old = true;
+
+  sessionPlan = steps.map(s => ({ ...s }));
+  const done = steps.filter(s => s.status === 'completed').length;
+  const body = steps.map(s => `${STATUS[s.status]} ${s.step}`).join('\n');
+  const text = `${PLAN_MARK} 当前计划（${done}/${steps.length} 完成）\n${body}`;
+  planMsgs.push({ content: text, old: false });
+  set(text, '');
+  renderPlanMsgs();
+}
+
+$('addStep').addEventListener('click', () => {
+  steps.push({ step: `步骤 ${steps.length + 1}`, status: 'pending' });
+  renderSteps();
+});
+$('updatePlan').addEventListener('click', updatePlan);
+$('resetPlan').addEventListener('click', () => {
+  steps = [
+    { step: '读 README 和 src 结构', status: 'completed' },
+    { step: '改 permissions.py 的计划模式判断', status: 'in_progress' },
+    { step: '补测试并跑 pytest', status: 'pending' },
+  ];
+  planMsgs = [];
+  sessionPlan = [];
+  $('planOut').className = 'planout';
+  $('planOut').textContent = '（还没调用）';
+  renderSteps();
+  renderPlanMsgs();
+});
+
+/* ===================== 3. 计划模式 ===================== */
+let mode = 'normal';
+let always = new Set();
+let askLog = [];
+let toolResults = {};
+let pendingSubmit = false;
+
+function renderMode() {
+  const bar = $('modeBar');
+  bar.className = 'modebar' + (mode === 'plan' ? ' plan' : '');
+  $('modeVal').textContent = mode;
+  $('modeHint').textContent = mode === 'plan'
+    ? '计划模式：非 SAFE 且非 submit_plan 的调用直接拒绝，不弹确认'
+    : '普通模式：写操作走第 3 关人工确认';
+  renderToolRows();
+  renderAsks();
+}
+
+function toolVerdict(text, cls) {
+  const v = $('modeVerdict');
+  v.style.display = 'block';
+  v.className = 'verdict ' + cls;
+  v.textContent = text;
+}
+
+function renderToolRows() {
+  const box = $('toolRows');
+  box.innerHTML = '';
+  for (const name of ['read_file', 'update_plan', 'write_file', 'run_shell', 'fetch_url', 'submit_plan']) {
+    const row = document.createElement('div');
+    row.className = 'toolrow';
+
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = name;
+    const risk = document.createElement('span');
+    risk.className = 'tag ' + (RISK[name] === 'safe' ? 'safe' : 'confirm');
+    risk.textContent = RISK[name].toUpperCase();
+    const btn = document.createElement('button');
+    btn.className = 'small';
+    btn.textContent = '调用';
+    btn.addEventListener('click', () => callTool(name));
+    const res = document.createElement('div');
+    res.className = 'res';
+    res.textContent = toolResults[name] || '';
+    row.append(nm, risk, btn);
+    row.appendChild(res);
+    box.appendChild(row);
+  }
+}
+
+function renderAsks() {
+  const box = $('askLog');
+  box.innerHTML = '';
+  if (!askLog.length) {
+    box.innerHTML = '<div class="a muted">（还没有 ask 调用）</div>';
+    return;
+  }
+  for (const a of askLog) {
+    const d = document.createElement('div');
+    d.className = 'a';
+    d.textContent = a;
+    box.appendChild(d);
+  }
+}
+
+function callTool(name) {
+  const risk = RISK[name];
+
+  if (name === 'submit_plan') {
+    if (mode !== 'plan') {
+      toolResults[name] = 'Error: 当前不在计划模式，直接执行即可';
+      renderToolRows();
+      toolVerdict('submit_plan 只在计划模式下可用；普通模式下调用返回 Error。', 'deny');
+      return;
+    }
+    openConfirm();
+    return;
+  }
+
+  if (mode === 'plan' && risk !== 'safe') {
+    toolResults[name] = '[权限拒绝] 当前是计划模式，只能读和调查。想好后调用 submit_plan 提交计划，批准后才能动手。';
+    renderToolRows();
+    toolVerdict(`计划模式拦截 ${name}：直接返回 Decision(False)，ask() 没有被调用。`, 'deny');
+    return;
+  }
+
+  if (risk === 'safe') {
+    toolResults[name] = `已放行：${name}（SAFE，直接执行）`;
+    renderToolRows();
+    toolVerdict(`${name} 是 SAFE，计划模式下也照常放行。`, 'allow');
+    return;
+  }
+
+  if (always.has(name)) {
+    toolResults[name] = `已放行：${name}（在 always_allowed 中，第 2 关直接过）`;
+    renderToolRows();
+    toolVerdict(`${name} 之前按过 a，普通模式下不再询问；但进入计划模式后仍会被拦。`, 'allow');
+    return;
+  }
+
+  askLog.push(`ask("${name}", …)`);
+  toolResults[name] = `已放行：${name}（本页简化：确认默认回答 y）`;
+  renderToolRows();
+  renderAsks();
+  toolVerdict(`${name} 是 CONFIRM：走了第 3 关 ask()。本页为了聚焦计划模式，默认你按了 y。`, 'allow');
+}
+
+/* submit_plan 的确认面板 */
+function openConfirm() {
+  pendingSubmit = true;
+  const plan = steps.map((s, i) => `${i + 1}. ${s.step}（${s.status}）`).join('\n');
+  $('confirmPlan').textContent = '  ' + plan;
+  $('denyReason').value = '';
+  $('confirmBox').style.display = 'block';
+  $('modeVerdict').style.display = 'none';
+}
+
+function resolveSubmit(approved) {
+  const reason = $('denyReason').value.trim();
+  askLog.push(`ask("submit_plan", …) → ${approved ? 'y' : 'n'}`);
+  $('confirmBox').style.display = 'none';
+  pendingSubmit = false;
+  if (approved) {
+    mode = 'normal';
+    toolResults['submit_plan'] = '用户批准了计划。已退出计划模式，现在按计划执行；执行中如果需要偏离计划，先说明原因。';
+    renderMode();
+    toolVerdict('批准 = 用户按了 y。submit_plan 函数被调用，把 perms.mode 改回 normal。', 'allow');
+  } else {
+    toolResults['submit_plan'] = `[权限拒绝] 用户拒绝了这次操作。${reason ? `原因：${reason}。` : ''}不要重试同一操作；请换一种方式，或向用户说明你想做什么、为什么。`;
+    renderMode();
+    toolVerdict('拒绝：submit_plan 函数不会执行，perms.mode 仍然是 plan，模型带原因继续改。', 'deny');
+  }
+}
+
+$('enterPlan').addEventListener('click', () => {
+  mode = 'plan';
+  toolResults = {};
+  renderMode();
+  toolVerdict('用户发送 /plan：enter_plan_mode 把 perms.mode 设为 plan，并把 [计划模式] 前缀拼在任务前面。模型无法自己进入。', '');
+});
+$('approve').addEventListener('click', () => resolveSubmit(true));
+$('reject').addEventListener('click', () => resolveSubmit(false));
+$('resetMode').addEventListener('click', () => {
+  mode = 'normal';
+  always = new Set();
+  askLog = [];
+  toolResults = {};
+  $('preAuth').checked = false;
+  $('confirmBox').style.display = 'none';
+  $('modeVerdict').style.display = 'none';
+  renderMode();
+});
+$('preAuth').addEventListener('change', () => {
+  if ($('preAuth').checked) always.add('write_file');
+  else always.delete('write_file');
+});
+
+/* ===================== 4. 子 Agent 继承 ===================== */
+let subMode = null;
+
+function renderSub() {
+  $('parentModeVal').textContent = mode;
+  $('subModeVal').textContent = subMode || '—';
+  $('subModeBar').className = 'modebar' + (mode === 'plan' || subMode === 'plan' ? ' plan' : '');
+}
+
+function spawnSub() {
+  subMode = mode;   // sub.perms.mode = parent.perms.mode
+  const lines = [
+    `sub.Session(name="main/子Agent", ask=parent.perms.ask, persist=False, tools=toolset("worker"), depth=1)`,
+    `sub.perms.mode = parent.perms.mode → ${subMode}`,
+    `tools 含 write_file、run_shell；不含 delegate / schedule_task / submit_plan（NEVER_FOR_SUB）`,
+  ];
+  if (subMode === 'plan') {
+    lines.push('子 Agent 尝试 write_file → [权限拒绝] 当前是计划模式，只能读和调查…');
+    lines.push('子 Agent 尝试 submit_plan → Error: 当前不能使用工具 submit_plan（执行层 allowed 检查）');
+  } else {
+    lines.push('普通模式下：write_file → CONFIRM → 确认请求通过父的 ask 直接发给用户');
+    lines.push('submit_plan 仍然不存在（子 Agent 不能替主 Agent 提交计划）');
+  }
+  $('subOut').className = 'out ' + (subMode === 'plan' ? 'bad' : 'good');
+  $('subOut').textContent = lines.join('\n');
+  renderSub();
+}
+
+$('spawnSub').addEventListener('click', spawnSub);
+$('resetSub').addEventListener('click', () => {
+  subMode = null;
+  $('subOut').className = 'out';
+  $('subOut').textContent = '（还没派出）';
+  renderSub();
+});
+
+/* ===================== 初始化 ===================== */
+renderSteps();
+renderPlanMsgs();
+renderMode();
+renderSub();
+</script>
+</body>
+</html>

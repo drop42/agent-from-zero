@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP04 上下文管理 · 交互式讲解</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6572; --border:#dfe3e8; --card:#fff;
+    --accent:#2563eb; --safe:#15803d; --confirm:#b45309; --deny:#b91c1c;
+    --safe-bg:#e9f7ef; --confirm-bg:#fdf3e2; --deny-bg:#fdeaea; --code-bg:#f2f4f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1216; --fg:#e6e8eb; --muted:#98a2b3; --border:#272d36; --card:#151a21;
+      --accent:#7ea6ff; --safe:#5ed08b; --confirm:#f0b46a; --deny:#f2837f;
+      --safe-bg:#12251a; --confirm-bg:#2a2013; --deny-bg:#2a1717; --code-bg:#1b2129;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 80px; background:var(--bg); color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  main{max-width:980px; margin:0 auto}
+  h1{font-size:26px; margin:0 0 6px; letter-spacing:.2px}
+  h2{font-size:19px; margin:44px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border)}
+  h3{font-size:15px; margin:22px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted); font-size:13.5px; margin:0}
+  .lede{font-size:16px}
+  code,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:.9em}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px}
+  pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow:auto; margin:10px 0; line-height:1.6}
+  pre code{background:none; padding:0}
+  .c-com{color:var(--muted)} .c-kw{color:var(--accent)} .c-num{color:var(--confirm)}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:14px}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:13px; white-space:nowrap}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block; padding:1px 7px; border-radius:999px; font-size:12px; font-weight:600; vertical-align:1px}
+  .tag.safe{background:var(--safe-bg); color:var(--safe)}
+  .tag.confirm{background:var(--confirm-bg); color:var(--confirm)}
+  .tag.deny{background:var(--deny-bg); color:var(--deny)}
+  .note{border-left:3px solid var(--accent); padding:6px 14px; margin:14px 0; color:var(--muted); background:var(--code-bg); border-radius:0 6px 6px 0}
+  .warn{border-left:3px solid var(--deny); padding:6px 14px; margin:14px 0; background:var(--deny-bg); border-radius:0 6px 6px 0}
+  ul{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  .flow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 6px}
+  .flow .box{background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5}
+  .flow .box b{display:block; margin-bottom:2px}
+  .flow .box.hot{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+  @media (max-width:760px){ .flow{grid-template-columns:1fr 1fr} }
+
+  /* ---------- 演示区 ---------- */
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:8px 0 4px}
+  @media (max-width:760px){ .stats{grid-template-columns:1fr 1fr} }
+  .stat{background:var(--card); border:1px solid var(--border); border-radius:9px; padding:10px 12px}
+  .stat .k{font-size:12px; color:var(--muted)}
+  .stat .v{font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.35}
+
+  .meter{position:relative; height:26px; margin:16px 0 26px; background:var(--code-bg); border:1px solid var(--border); border-radius:6px; overflow:hidden}
+  .meter .fill{position:absolute; inset:0 auto 0 0; width:0; background:var(--accent); opacity:.55; transition:width .2s}
+  .meter .fill.soft{background:var(--confirm)}
+  .meter .fill.hard{background:var(--deny)}
+  .meter .mark{position:absolute; top:0; bottom:0; border-left:1px dashed var(--muted); font-size:11px; color:var(--muted); padding:2px 0 0 4px; white-space:nowrap}
+
+  .controls{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 4px}
+  button{cursor:pointer; border:1px solid var(--border); background:var(--card); border-radius:7px; padding:7px 13px; font-size:13.5px; color:inherit; font:inherit}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  button.primary:hover{color:#fff; filter:brightness(1.08)}
+  button:disabled{opacity:.45; cursor:default}
+  input[type=number]{background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:6px 8px; width:96px; color:inherit; font:inherit}
+  label.inline{font-size:13px; color:var(--muted)}
+
+  .layers{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:14px 0}
+  @media (max-width:760px){ .layers{grid-template-columns:1fr} }
+  .layer{border:1px solid var(--border); border-radius:9px; padding:10px 12px; background:var(--card); font-size:13px}
+  .layer .h{display:flex; justify-content:space-between; align-items:baseline; gap:6px}
+  .layer .n{font-size:12px; color:var(--muted)}
+  .layer .cnt{font-variant-numeric:tabular-nums; font-weight:600}
+  .layer.fire{border-color:var(--confirm); background:var(--confirm-bg)}
+  .layer.hard-fire{border-color:var(--deny); background:var(--deny-bg)}
+
+  .msgs{border:1px solid var(--border); border-radius:10px; background:var(--card); max-height:420px; overflow:auto; margin:10px 0}
+  .msg{display:grid; grid-template-columns:82px 1fr auto; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border); font-size:12.5px; align-items:start}
+  .msg:last-child{border-bottom:none}
+  .msg .role{font-weight:600; font-family:ui-monospace,Consolas,monospace}
+  .msg .body{min-width:0}
+  .msg .content{display:block; white-space:pre-wrap; word-break:break-all; color:var(--muted); max-height:72px; overflow:hidden; font-family:ui-monospace,Consolas,monospace}
+  .msg .meta{color:var(--muted); white-space:nowrap; font-size:11.5px; text-align:right}
+  .msg.system .role{color:var(--muted)}
+  .msg.user .role{color:var(--accent)}
+  .msg.assistant .role{color:var(--safe)}
+  .msg.tool .role{color:var(--confirm)}
+  .msg.summary{background:var(--confirm-bg)}
+  .msg.cleared .content{color:var(--confirm); font-style:italic}
+  .msg.orphan{outline:1px solid var(--deny)}
+
+  .pairing{font-size:13px; margin:6px 0; padding:8px 12px; border-radius:8px; background:var(--safe-bg); color:var(--safe)}
+  .pairing.bad{background:var(--deny-bg); color:var(--deny)}
+  .logbox{border:1px solid var(--border); border-radius:10px; background:var(--card); padding:6px 14px; margin-top:12px; max-height:220px; overflow:auto; font-size:13px}
+  .logline{padding:5px 0; border-bottom:1px dashed var(--border); display:flex; gap:8px; align-items:baseline}
+  .logline:last-child{border-bottom:none}
+  .logline .t{font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--muted); white-space:nowrap}
+  details{margin:10px 0; border:1px solid var(--border); border-radius:8px; padding:8px 12px; background:var(--card)}
+  summary{cursor:pointer; font-size:13.5px; color:var(--muted)}
+  details pre{max-height:240px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>EP04 上下文管理：别让 Agent 被自己的历史撑爆</h1>
+<p class="sub">单页讲解 · 对应提交 <code>3d02540</code> · 代码：<code>src/agent_from_zero/context.py</code> / <code>agent.py</code></p>
+
+<p class="lede"><code>messages</code> 只增不减是 Agent 第一个真实的工程问题。这里从便宜到贵分三层处理：<strong>截断 → 清理 → 摘要</strong>，触发依据是**上一轮 API 返回的 <code>usage.prompt_tokens</code>**，不自己估算 token。</p>
+
+<h2>1. 一句话结构</h2>
+
+<div class="flow">
+  <div class="box"><b>① 工具结果返回</b><code>execute()</code> 先按 8000 字符截断，保证单次调用不撑爆内存</div>
+  <div class="box hot"><b>② 第 1 层 · 截断</b>进 <code>messages</code> 前再按 4000 字符截，<strong>头尾都留</strong></div>
+  <div class="box"><b>③ 请求前看指标</b>上一次的 <code>prompt_tokens</code> 超 soft / hard 才动手</div>
+  <div class="box"><b>④ 第 2 / 3 层</b>超 soft 清旧工具结果；超 hard 摘要压缩早期对话</div>
+</div>
+
+<pre><code><span class="c-com"># agent.py —— run() 循环的每一步开头</span>
+for _ in range(MAX_STEPS):
+    <span class="c-com"># 用上一次调用的真实 token 数，决定这一轮要不要处理</span>
+    if usage["prompt_tokens"] > HARD_LIMIT:
+        messages[:] = compact(client, MODEL, messages)   <span class="c-com"># 第 3 层</span>
+    elif usage["prompt_tokens"] > SOFT_LIMIT:
+        clear_old_tool_results(messages)                 <span class="c-com"># 第 2 层</span>
+
+    resp = client.chat.completions.create(model=MODEL, messages=messages, tools=get_schemas())
+    usage["prompt_tokens"] = resp.usage.prompt_tokens if resp.usage else 0
+    msg = resp.choices[0].message
+    messages.append(msg.model_dump(exclude_none=True))
+    ...
+    for call in msg.tool_calls:
+        result = handle_call(call, perms)
+        messages.append({"role": "tool", "tool_call_id": call.id,
+                         "content": truncate_tool_result(result)})   <span class="c-com"># 第 1 层</span></code></pre>
+
+<div class="note">
+三个容易看漏的点：<br>
+① 是 <code>elif</code> 不是两个 <code>if</code> —— 硬压缩本身就包含清理，不叠加；<br>
+② <code>messages[:] = ...</code> <strong>原地替换</strong> —— <code>main()</code> 握着同一个 list，换新对象就断链；<br>
+③ 判断用<strong>上一次</strong>的用量，所以会话第一轮永不触发，但 20 步工具循环里每一步都会检查。
+</div>
+
+<h2>2. 交互演示：一边加历史，一边看三层怎么触发</h2>
+<p class="muted">
+演示里的 token 数用「消息总字符数 ÷ 2」粗估（真实代码取 <code>resp.usage.prompt_tokens</code>，含 tool schema 开销）。
+阈值、<code>MAX_TOOL_CHARS</code>、<code>KEEP_RECENT_TOOL_RESULTS</code>、<code>KEEP_LAST_TURNS</code> 全部与源码一致。
+</p>
+
+<div class="stats">
+  <div class="stat"><div class="k">估算 prompt_tokens</div><div class="v" id="stTokens">0</div></div>
+  <div class="stat"><div class="k">messages 条数</div><div class="v" id="stCount">1</div></div>
+  <div class="stat"><div class="k">已截断的工具结果</div><div class="v" id="stTrunc">0</div></div>
+  <div class="stat"><div class="k">孤儿 tool 消息</div><div class="v" id="stOrphan">0</div></div>
+</div>
+
+<div class="meter">
+  <div class="fill" id="fill"></div>
+  <div class="mark" id="markSoft">SOFT 16000</div>
+  <div class="mark" id="markHard">HARD 24000</div>
+</div>
+
+<div class="controls">
+  <button class="primary" id="btnStep">执行一步（模型调用 → 读文件 → 结果回填）</button>
+  <button id="btnFive">连跑 5 步</button>
+  <button id="btnUser">加一轮用户输入</button>
+  <button id="btnClear">手动清理（第 2 层）</button>
+  <button id="btnCompact">手动摘要（第 3 层）</button>
+  <button id="btnReset">重置</button>
+</div>
+<div class="controls">
+  <label class="inline" for="size">每次工具结果的原始大小：</label>
+  <input type="number" id="size" value="8000" min="200" max="40000" step="500">
+  <span class="muted" style="font-size:12.5px">字符 · 进 messages 时会被截到 4000（头 2000 + 尾 2000）</span>
+</div>
+<div class="controls">
+  <label class="inline" for="longSize">模拟粘一大段内容：</label>
+  <input type="number" id="longSize" value="30000" min="1000" max="200000" step="1000">
+  <button id="btnLongUser">加入一条超长 user 消息</button>
+  <span class="muted" style="font-size:12.5px">user/assistant 文本不会被第 2 层清理，只能靠第 3 层压缩</span>
+</div>
+
+<div class="note">
+<strong>为什么只堆工具结果到不了摘要层</strong>：判断是 <code>if HARD … elif SOFT …</code>，第 2 层永远先于第 3 层。只要“清理旧工具结果”能把用量压回 SOFT 以下，HARD 分支就不会命中——你可以连点“执行一步”几十次，看到的是第 2 层反复触发。摘要真正被触发，通常是因为对话本身（user/assistant 的文本）在增长，而它们不会被第 2 层清掉。用上面“加入一条超长 user 消息”就能走通第 3 层。
+</div>
+
+<div class="layers">
+  <div class="layer" id="layer1">
+    <div class="h"><b>第 1 层 · 截断</b><span class="cnt" id="cnt1">0 次</span></div>
+    <div class="n">每个工具结果进 messages 前都过一遍，固定 4000 字符</div>
+  </div>
+  <div class="layer" id="layer2">
+    <div class="h"><b>第 2 层 · 清理</b><span class="cnt" id="cnt2">0 条</span></div>
+    <div class="n">超 SOFT=16000：旧 tool 的 content 换成占位符，<strong>消息不删</strong>，保留最近 3 条</div>
+  </div>
+  <div class="layer" id="layer3">
+    <div class="h"><b>第 3 层 · 摘要</b><span class="cnt" id="cnt3">0 次</span></div>
+    <div class="n">超 HARD=24000：早期对话压成摘要，保留最近 2 轮原文</div>
+  </div>
+</div>
+
+<div class="pairing" id="pairing">配对检查：✓ 每条 tool 消息都有对应的 assistant tool_calls</div>
+
+<div class="msgs" id="msgs"></div>
+
+<div class="logbox" id="log"><div class="logline"><span class="t">init</span><span>session 开始：messages = [system]</span></div></div>
+
+<details id="sumInputBox">
+  <summary>查看上一次摘要的输入 / 输出（render_for_summary → 摘要模型）</summary>
+  <pre id="sumInput">（还没有发生过压缩）</pre>
+</details>
+
+<h2>3. 第 1 层：截断 —— 为什么是头尾</h2>
+
+<pre><code>MAX_TOOL_CHARS = 4000            <span class="c-com"># 单个工具结果最多保留的字符数</span>
+
+def truncate_tool_result(text: str, limit: int = MAX_TOOL_CHARS) -> str:
+    """头尾都留：报错信息和命令结果通常在末尾。"""
+    if len(text) &lt;= limit:
+        return text
+    half = limit // 2
+    return f"{text[:half]}\n...[中间省略 {len(text) - limit} 字符]...\n{text[-half:]}"</code></pre>
+
+<p>不是“掐尾”也不是“掐头”：shell 的 <code>[exit N]</code>、traceback、search 的命中行都在末尾，只留开头等于把最有用的半截扔掉。中间省略并注明剩余字符数，模型能判断“这还不是全部，需要的话再调用一次”。</p>
+<p class="muted">注意这是<strong>二次截断</strong>：<code>execute()</code> 先按 <code>MAX_OUTPUT = 8000</code> 截一次（保护单次调用），进 <code>messages</code> 时再按 4000 截一次（控制长期成本）。演示里每次工具结果原始 8000 字符 → 实际入上下文 4000。</p>
+
+<h2>4. 第 2 层：清理 —— 只改内容，绝不删消息</h2>
+
+<pre><code>PLACEHOLDER = "[旧工具结果已清理，如需要请重新调用工具]"
+
+def clear_old_tool_results(messages, keep=KEEP_RECENT_TOOL_RESULTS):
+    """只改 content，不删消息：删了会产生孤立的 tool_call_id。"""
+    tool_idx = [i for i, m in enumerate(messages) if m["role"] == "tool"]
+    old = tool_idx[:-keep] if keep &gt; 0 else tool_idx
+    for i in old:
+        messages[i]["content"] = PLACEHOLDER</code></pre>
+
+<p>这是协议约束，不是风格偏好：<code>role=tool</code> 的消息必须紧跟声明了同一 <code>tool_call_id</code> 的 assistant 消息。删掉 tool 消息会在历史里留下“孤儿 tool_call”，下一次请求直接被 API 以 400 拒绝。</p>
+<p>所以策略是<strong>掏空内容、保留骨架</strong>：消息数不变，token 数暴跌，配对关系完好。占位符文案同时是给模型的指令——“需要就重新调用”，它能据此自行补数据，而不是以为读到过空文件。</p>
+
+<h2>5. 第 3 层：摘要 —— 切点只能在 user 消息上</h2>
+
+<pre><code>KEEP_LAST_TURNS = 2
+
+def split_for_compact(messages, keep_turns=KEEP_LAST_TURNS):
+    """返回 (要被压缩的旧消息, 原样保留的新消息)；没有可压缩的内容返回 None。"""
+    user_idx = [i for i, m in enumerate(messages) if m["role"] == "user"]
+    if len(user_idx) &lt;= keep_turns:
+        return None
+    cut = user_idx[-keep_turns]
+    return messages[1:cut], messages[cut:]
+
+def compact(client, model, messages):
+    old, recent = split_for_compact(messages)
+    resp = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "system", "content": SUMMARY_PROMPT},
+                  {"role": "user", "content": render_for_summary(old)}],
+    )
+    summary = resp.choices[0].message.content
+    return [
+        messages[0],                                          <span class="c-com"># system 永远保留</span>
+        {"role": "user", "content": f"[以下是此前对话的摘要]\n{summary}"},
+        {"role": "assistant", "content": "好的，我已了解之前的进展，继续。"},
+        *recent,                                              <span class="c-com"># 最近 2 轮原文</span>
+    ]</code></pre>
+
+<p>切在 <code>user</code> 消息上，是因为一条 user 消息一定是完整回合的开头；从中间切会把 assistant 的 <code>tool_calls</code> 和对应的 tool 消息劈开，又制造孤儿。压缩结果做成 <strong>user + assistant 一对</strong>，角色交替合法，也不污染 system 身份。</p>
+
+<p>摘要输入由 <code>render_for_summary</code> 生成，关键点是<strong>把工具调用也写进去</strong>：</p>
+<pre><code>def render_for_summary(msgs):
+    lines = []
+    for m in msgs:
+        if m["role"] == "assistant" and m.get("tool_calls"):
+            calls = ", ".join(f'{c["function"]["name"]}({c["function"]["arguments"]})'
+                              for c in m["tool_calls"])
+            if m.get("content"):
+                lines.append(f'[assistant] {m["content"]}')
+            lines.append(f"[assistant 调用工具] {calls}")
+        else:
+            lines.append(f'[{m["role"]}] {m.get("content") or ""}')
+    return "\n".join(lines)</code></pre>
+<p>否则“读过哪个文件、带什么参数”全在工具调用里，一压缩就丢——而它们恰恰是模型继续干活最需要的信息。摘要 prompt 也明确要求保留目标、已完成步骤、关键路径与未解决问题，丢掉寒暄与工具原文，≤500 字。</p>
+
+<h2>6. 会话持久化：状态放在工作区之外</h2>
+
+<pre><code>STATE_DIR   = Path(os.environ.get("NAMI_STATE_DIR", Path.home() / ".nami-agent"))
+SESSION_DIR = STATE_DIR / "sessions"
+
+def main(argv=None):
+    messages = load_session("default") or [{"role": "system", "content": SYSTEM}]
+    ...
+    save_session("default", messages)     <span class="c-com">每轮结束落盘</span></code></pre>
+
+<p>关掉终端再进来，之前的对话还在。<strong>关键设计</strong>：状态目录在工作区之外，Agent 的文件工具被 <code>resolve_in_workspace</code> 锁在工作区里，所以它永远读不到、也改不了自己的会话文件和历史。测试里有一条专门盯这个不变量：</p>
+<pre><code>def test_session_file_lives_outside_workspace():
+    assert not SESSION_DIR.is_relative_to(WORKSPACE)</code></pre>
+
+<h2>7. 这版真实的边界</h2>
+<div class="warn">
+<ul>
+  <li><strong>压缩效果不校验</strong>：压完不重新算 token。最近 2 轮本身就超 <code>HARD_LIMIT</code> 时，下一轮还会命中 hard 分支，而那时摘要已成 user 消息，会被再压一次 → 可能反复调用模型。</li>
+  <li><strong>阈值是演示值</strong>：16000 / 24000 是给小窗口模型的示意，源码注释自己写了“实际应按模型窗口比例来设”；可用 <code>NAMI_SOFT_LIMIT</code> / <code>NAMI_HARD_LIMIT</code> 覆盖。</li>
+  <li><strong>软层可能空转</strong>：最后 3 条工具结果各 4000 字符时，清理完仍可能高于 soft，下一轮再清一遍（幂等、零成本，但阈值失去了加减关系）。</li>
+  <li><strong>会话文件</strong>：明文落在 home、无大小上限、<code>write_text</code> 非原子写；文件损坏时 <code>json.loads</code> 直接抛异常。</li>
+  <li><strong>权限记忆不落盘</strong>：<code>always_allowed</code> 随进程消失，续上会话仍要重新确认。</li>
+  <li><code>usage</code> 是模块级全局，隐含“单进程单会话”假设。</li>
+  <li><code>check_pairing</code> 是 <code>assert</code>，只在测试里用；生产路径压缩后没有自检。</li>
+</ul>
+</div>
+
+<h2>8. 验证</h2>
+<p><code>uv run pytest -q</code> → 11 passed（权限 6 + 上下文 5）。<code>compact()</code> 本身没有单测，实测结构：4 轮 user（13 条消息）压缩后 9 条 —— <code>system | user(摘要) | assistant(确认) | u2, tool | u3, tool</code>，<code>check_pairing</code> 通过。</p>
+
+</main>
+
+<script>
+/* ===================== 与 context.py 一致的常量 ===================== */
+const SOFT_LIMIT = 16000;
+const HARD_LIMIT = 24000;
+const MAX_TOOL_CHARS = 4000;
+const KEEP_RECENT_TOOL_RESULTS = 3;
+const KEEP_LAST_TURNS = 2;
+const PLACEHOLDER = '[旧工具结果已清理，如需要请重新调用工具]';
+const SCALE_MAX = Math.round(HARD_LIMIT * 1.35);
+
+/* ===================== 状态 ===================== */
+let messages = [];
+let stepNo = 0;
+let usage = 0;                 // 对应 agent.usage["prompt_tokens"]
+let truncCount = 0;            // 第 1 层触发次数
+let clearedCount = 0;          // 第 2 层清掉的条数
+let compactCount = 0;          // 第 3 层触发次数
+let lastAction = null;         // 'trunc' | 'clear' | 'compact' | null
+let lastSummary = null;        // {input, summary, oldCount, recentCount}
+
+const $ = (id) => document.getElementById(id);
+
+/* ===================== 工具函数（对应源码） ===================== */
+function estimateTokens(msgs) {
+  const chars = msgs.reduce((n, m) =>
+    n + (m.content ? m.content.length : 0)
+      + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
+  return Math.round(chars / 2);
+}
+
+function truncateToolResult(text, limit = MAX_TOOL_CHARS) {
+  if (text.length <= limit) return text;
+  const half = Math.floor(limit / 2);
+  return `${text.slice(0, half)}\n...[中间省略 ${text.length - limit} 字符]...\n${text.slice(-half)}`;
+}
+
+function clearOldToolResults(msgs, keep = KEEP_RECENT_TOOL_RESULTS) {
+  const toolIdx = msgs.map((m, i) => (m.role === 'tool' ? i : -1)).filter(i => i >= 0);
+  const old = keep > 0 ? toolIdx.slice(0, Math.max(0, toolIdx.length - keep)) : toolIdx;
+  for (const i of old) msgs[i].content = PLACEHOLDER;
+  return old.length;
+}
+
+function splitForCompact(msgs, keepTurns = KEEP_LAST_TURNS) {
+  const userIdx = msgs.map((m, i) => (m.role === 'user' ? i : -1)).filter(i => i >= 0);
+  if (userIdx.length <= keepTurns) return null;
+  const cut = userIdx[userIdx.length - keepTurns];
+  return [msgs.slice(1, cut), msgs.slice(cut)];
+}
+
+function renderForSummary(msgs) {
+  const lines = [];
+  for (const m of msgs) {
+    if (m.role === 'assistant' && m.tool_calls) {
+      const calls = m.tool_calls.map(c => `${c.function.name}(${c.function.arguments})`).join(', ');
+      if (m.content) lines.push(`[assistant] ${m.content}`);
+      lines.push(`[assistant 调用工具] ${calls}`);
+    } else {
+      lines.push(`[${m.role}] ${m.content || ''}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/* 演示用：真实实现是一次 LLM 调用，这里用固定规则生成摘要文本 */
+function fakeSummarize(old) {
+  const users = old.filter(m => m.role === 'user' && !m.content.startsWith('[以下是此前对话的摘要]'))
+    .map(m => m.content).slice(-3);
+  const calls = old.flatMap(m => (m.tool_calls || []).map(c => `${c.function.name}(${c.function.arguments})`)).slice(-5);
+  return [
+    users.length ? `- 用户目标：${users.join('；')}` : '- 用户目标：（早期对话）',
+    calls.length ? `- 已调用工具：${calls.join(', ')}` : '- 已调用工具：无',
+    '- 关键结论：已核对这些文件的内容',
+    '- 待办：无',
+  ].join('\n');
+}
+
+/* ===================== 渲染 ===================== */
+function checkPairing(msgs) {
+  const declared = new Set();
+  const orphans = [];
+  msgs.forEach((m, i) => {
+    if (m.role === 'assistant' && m.tool_calls) m.tool_calls.forEach(c => declared.add(c.id));
+    if (m.role === 'tool' && !declared.has(m.tool_call_id)) orphans.push(i);
+  });
+  return orphans;
+}
+
+function fmtChars(n) { return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); }
+
+function render() {
+  const tokens = estimateTokens(messages);
+  $('stTokens').textContent = tokens.toLocaleString();
+  $('stCount').textContent = messages.length;
+  $('stTrunc').textContent = truncCount;
+
+  const orphans = checkPairing(messages);
+  $('stOrphan').textContent = orphans.length;
+  const p = $('pairing');
+  p.className = 'pairing' + (orphans.length ? ' bad' : '');
+  p.textContent = orphans.length
+    ? `配对检查：✗ 发现 ${orphans.length} 条孤立的 tool 消息（#${orphans.join(', #')}）`
+    : '配对检查：✓ 每条 tool 消息都有对应的 assistant tool_calls';
+
+  const fill = $('fill');
+  fill.style.width = Math.min(100, (tokens / SCALE_MAX) * 100) + '%';
+  fill.className = 'fill' + (tokens > HARD_LIMIT ? ' hard' : tokens > SOFT_LIMIT ? ' soft' : '');
+  $('markSoft').style.left = (SOFT_LIMIT / SCALE_MAX) * 100 + '%';
+  $('markHard').style.left = (HARD_LIMIT / SCALE_MAX) * 100 + '%';
+
+  $('cnt1').textContent = truncCount + ' 次';
+  $('cnt2').textContent = clearedCount + ' 条';
+  $('cnt3').textContent = compactCount + ' 次';
+  $('layer1').className = 'layer' + (lastAction === 'trunc' ? ' fire' : '');
+  $('layer2').className = 'layer' + (lastAction === 'clear' ? ' fire' : '');
+  $('layer3').className = 'layer' + (lastAction === 'compact' ? ' hard-fire' : '');
+
+  const box = $('msgs');
+  box.innerHTML = '';
+  if (!messages.length) {
+    box.innerHTML = '<div class="msg"><span class="role">—</span><span class="body muted">（空）</span><span></span></div>';
+  }
+  messages.forEach((m, i) => {
+    const row = document.createElement('div');
+    row.className = 'msg ' + m.role;
+    if (m._summary) row.classList.add('summary');
+    if (orphans.includes(i)) row.classList.add('orphan');
+    if (m.role === 'tool' && m.content === PLACEHOLDER) row.classList.add('cleared');
+
+    const role = document.createElement('span');
+    role.className = 'role';
+    role.textContent = m.role;
+
+    const body = document.createElement('div');
+    body.className = 'body';
+    const c = document.createElement('code');
+    c.className = 'content';
+    if (m.role === 'assistant' && m.tool_calls) {
+      c.textContent = m.tool_calls.map(x => `${x.function.name}(${x.function.arguments})`).join('\n')
+        + (m.content ? '\n' + m.content : '');
+    } else {
+      c.textContent = m.content || '';
+    }
+    body.appendChild(c);
+
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    const elems = [];
+    if (m.role === 'tool') {
+      if (m._orig) elems.push(`原 ${fmtChars(m._orig)} → 留存 ${fmtChars(m.content.length)}`);
+      else elems.push(`${fmtChars((m.content || '').length)} 字符`);
+      if (m.content === PLACEHOLDER) elems.push('已清理');
+    } else if (m.content) {
+      elems.push(`${fmtChars(m.content.length)} 字符`);
+    }
+    if (m._summary) elems.push('摘要');
+    meta.textContent = elems.join(' · ');
+
+    row.append(role, body, meta);
+    box.appendChild(row);
+  });
+
+  if (lastSummary) {
+    const out = [];
+    out.push('--- render_for_summary(被压缩的旧消息) ---');
+    out.push(lastSummary.input || '（空）');
+    out.push('');
+    out.push(`--- 摘要模型输出（演示：固定规则；真实实现是一次 LLM 调用）---`);
+    out.push(lastSummary.summary);
+    out.push('');
+    out.push(`--- 结果：旧消息 ${lastSummary.oldCount} 条压成 2 条（摘要 user + 确认 assistant），保留最近 ${lastSummary.recentCount} 条原文 ---`);
+    $('sumInput').textContent = out.join('\n');
+  }
+}
+
+function log(tag, text) {
+  const line = document.createElement('div');
+  line.className = 'logline';
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = tag;
+  const s = document.createElement('span');
+  s.textContent = text;
+  line.append(t, s);
+  $('log').prepend(line);
+}
+
+/* ===================== 动作 ===================== */
+function makeToolOutput(chars) {
+  const lines = [];
+  let n = 0;
+  while (lines.join('\n').length < chars) {
+    lines.push(`row ${String(++n).padStart(5, '0')}: lorem ipsum 示例数据示例数据示例数据`);
+  }
+  return lines.join('\n').slice(0, chars);
+}
+
+function beforeRequestChecks() {
+  lastAction = null;
+  if (usage > HARD_LIMIT) {
+    doCompact('超 HARD（' + usage + ' > ' + HARD_LIMIT + '）');
+  } else if (usage > SOFT_LIMIT) {
+    doClear('超 SOFT（' + usage + ' > ' + SOFT_LIMIT + '）');
+  }
+}
+
+function doClear(reason) {
+  const n = clearOldToolResults(messages);
+  if (!n) {
+    log('第2层', `触发条件满足（${reason}），但没有旧工具结果可清理`);
+    lastAction = 'clear';
+    render();
+    return;
+  }
+  clearedCount += n;
+  lastAction = 'clear';
+  log('第2层 清理', `触发：${reason} · 把 ${n} 条旧 tool 消息的 content 换成占位符（消息数不变：${messages.length}）`);
+  render();
+}
+
+function doCompact(reason) {
+  const parts = splitForCompact(messages);
+  if (!parts) {
+    log('第3层', `触发条件满足（${reason}），但 user 消息只有 ${messages.filter(m => m.role === 'user').length} 条 ≤ ${KEEP_LAST_TURNS}，split_for_compact 返回 None`);
+    lastAction = 'compact';
+    render();
+    return;
+  }
+  const [old, recent] = parts;
+  const input = renderForSummary(old);
+  const summary = fakeSummarize(old);
+  messages = [
+    messages[0],
+    { role: 'user', content: `[以下是此前对话的摘要]\n${summary}`, _summary: true },
+    { role: 'assistant', content: '好的，我已了解之前的进展，继续。' },
+    ...recent,
+  ];
+  compactCount += 1;
+  lastAction = 'compact';
+  lastSummary = { input, summary, oldCount: old.length, recentCount: recent.length };
+  log('第3层 摘要', `触发：${reason} · 旧消息 ${old.length} 条 → 摘要 2 条，保留最近 ${recent.length} 条原文；messages ${old.length + recent.length + 1} → ${messages.length}`);
+  const after = estimateTokens(messages);
+  if (after > HARD_LIMIT) log('警告', `压缩后估算仍为 ${after} > HARD=${HARD_LIMIT}：真实代码下一轮会再次命中 hard 分支`);
+  render();
+}
+
+function stepOnce() {
+  beforeRequestChecks();
+
+  const n = ++stepNo;
+  const path = `notes/p${n}.md`;
+  messages.push({
+    role: 'assistant',
+    content: null,
+    tool_calls: [{ id: 'c' + n, type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ path }) } }],
+  });
+
+  const raw = makeToolOutput(Math.max(200, Number($('size').value) || 8000));
+  const kept = truncateToolResult(raw);
+  messages.push({ role: 'tool', tool_call_id: 'c' + n, content: kept, _orig: raw.length });
+  if (raw.length > kept.length) {
+    truncCount += 1;
+    lastAction = lastAction === 'compact' || lastAction === 'clear' ? lastAction : 'trunc';
+    log('第1层 截断', `read_file(${path}) 返回 ${raw.length} 字符 → 留存 ${kept.length}（头 2000 + 尾 2000）`);
+  } else {
+    log('工具结果', `read_file(${path}) 返回 ${raw.length} 字符，未触发截断`);
+  }
+  usage = estimateTokens(messages);
+  log('请求', `usage.prompt_tokens ← ${usage}（演示为字符估算）`);
+  render();
+}
+
+function addUserTurn() {
+  const n = ++stepNo;
+  messages.push({ role: 'user', content: `请继续处理第 ${n} 个任务：核对 notes/p${n}.md` });
+  usage = estimateTokens(messages);
+  log('用户', '新增一条 user 消息（回合开头，压缩切点只能落在这里）');
+  render();
+}
+
+function addLongUserTurn() {
+  const size = Math.max(1000, Number($('longSize').value) || 30000);
+  const raw = makeToolOutput(size);
+  messages.push({ role: 'user', content: '请分析这份日志：\n' + raw });
+  usage = estimateTokens(messages);
+  log('用户', `新增超长 user 消息（${raw.length} 字符 ≈ ${Math.round(raw.length / 2)} token）—— user/assistant 文本第 2 层清不掉，只能等第 3 层压缩；下一次“执行一步”就会在请求前命中 HARD`);
+  render();
+}
+
+function reset() {
+  messages = [{ role: 'system', content: '你是一个能使用工具的助手，在用户当前目录下完成任务。必要时调用工具，完成后用简洁的语言汇报结果。' }];
+  stepNo = 0; usage = estimateTokens(messages);
+  truncCount = 0; clearedCount = 0; compactCount = 0;
+  lastAction = null; lastSummary = null;
+  $('log').innerHTML = '';
+  $('sumInput').textContent = '（还没有发生过压缩）';
+  log('init', 'session 开始：messages = [system]');
+  render();
+}
+
+$('btnStep').addEventListener('click', stepOnce);
+$('btnFive').addEventListener('click', () => { for (let i = 0; i < 5; i++) stepOnce(); });
+$('btnUser').addEventListener('click', addUserTurn);
+$('btnLongUser').addEventListener('click', addLongUserTurn);
+$('btnClear').addEventListener('click', () => doClear('手动触发'));
+$('btnCompact').addEventListener('click', () => doCompact('手动触发'));
+$('btnReset').addEventListener('click', reset);
+
+reset();
+</script>
+</body>
+</html>
