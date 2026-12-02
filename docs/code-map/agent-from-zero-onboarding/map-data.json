@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "title": "agent-from-zero 架构全景图 · Java 开发者版",
+    "h1": "agent-from-zero：一个手写 Agent 如何工作",
+    "subtitle": "S5 架构 Onboarding · 面向有 Python 基础的 Java 开发者 · 当前工作区 · detached HEAD <b>354a80f</b> · 2026-11-25",
+    "stats": [
+      {"num": "13", "lbl": "源码文件"},
+      {"num": "9", "lbl": "测试文件", "amber": true},
+      {"num": "11", "lbl": "递进章节"}
+    ],
+    "project": "agent_from_zero · EP11",
+    "docCap": "模块导览 · Java 视角",
+    "slug": "agent-from-zero-onboarding-20261125",
+    "welcomeSub": "从一次用户输入出发，看懂 <b>Agent 循环、工具、安全、上下文与扩展能力</b>。图中所有行为均以当前源码和测试为依据。",
+    "welcomeItems": [
+      {"icon": "🧭", "html": "先点顶部<b>「跟着流程走」</b>：9 站走完一次请求生命周期"},
+      {"icon": "☕", "html": "右侧说明卡提供 <b>Java / Spring 类比</b>；类比只帮助理解，不代表现实使用 Spring"},
+      {"icon": "🔗", "html": "左树 / 中图 / 右卡<b>三方联动</b>，左树可搜索真实符号"}
+    ]
+  },
+  "tabs": ["over", "seq", "flow"],
+  "over": "flowchart LR\n    classDef newc fill:#e6f6ec,stroke:#17a45f,stroke-width:2px,color:#0b5c3a\n    classDef oldc fill:#f1f3f6,stroke:#9aa3af,stroke-width:1.2px,stroke-dasharray:5 3,color:#5a6068\n    classDef extc fill:#eaf1fe,stroke:#3574f0,stroke-width:1.6px,color:#1c3257\n    classDef warnc fill:#fff4e0,stroke:#e6a23c,stroke-width:1.6px,color:#7a4101\n\n    subgraph ENTRY[\"🖥️ 入口层 · 类似 Controller / Application\"]\n      direction TB\n      CLI[\"agent.main()<br/>CLI 单次 / REPL / /plan\"]\n      BOT[\"bot.main() + handle_message()<br/>Telegram 常驻编排\"]\n      TG[\"Telegram<br/>fetch / poll / send\"]\n    end\n    subgraph CORE[\"⚙️ 核心层 · 类似 Application Service + Security\"]\n      direction TB\n      SESSION[\"Session<br/>messages + tools + perms + plan\"]\n      LOOP[\"agent.run() / _loop()<br/>模型—工具循环 · 最多 20 步\"]\n      CALL[\"handle_call()<br/>白名单 → JSON → 鉴权 → 执行\"]\n      PERMS[\"PermissionManager.check()<br/>硬规则 / 风险 / 人工确认\"]\n      CONTEXT[\"context.py<br/>截断 / 清理 / 摘要 / 会话 JSON\"]\n    end\n    subgraph CAP[\"🧩 能力层 · 注册表与领域扩展\"]\n      direction TB\n      TOOLS[\"@tool + TOOLS + execute()<br/>本地五工具 / 统一错误字符串\"]\n      SKILLS[\"skills.py<br/>AGENTS.md 常驻 · SKILL.md 按需\"]\n      PLAN[\"planning.py<br/>update_plan / submit_plan\"]\n      MEMORY[\"memory.py<br/>MEMORY.md / search_sessions\"]\n      SUB[\"subagent.py<br/>独立 Session · 深度 1 · 并行 3\"]\n      SCHED[\"scheduler.py<br/>定时任务 / 心跳 / 预授权\"]\n    end\n    subgraph EXT[\"🔌 外部系统与进程边界\"]\n      direction TB\n      LLM[(\"OpenAI 兼容 Chat Completions<br/>DeepSeek 默认\")]\n      MCP[\"mcp_client.py<br/>stdio JSON-RPC → 动态工具\"]\n      MCPEX[(\"MCP Server 子进程<br/>mcp.json 可信配置\")]\n      STATE[(\"$NAMI_STATE_DIR<br/>sessions / tasks / MEMORY / mcp.json\")]\n      WORK[(\"$NAMI_WORKSPACE<br/>文件与 shell 工作区\")]\n      TESTS[\"pytest 9 个测试文件<br/>安全与状态契约\"]\n      DOCS[\"docs/EP01–EP11<br/>递进教程与当前实现对照\"]\n    end\n    CLI --> SESSION\n    TG --> BOT --> SESSION\n    SESSION --> LOOP --> LLM\n    LOOP --> CALL --> PERMS --> TOOLS\n    LOOP --> CONTEXT\n    TOOLS --> SKILLS\n    TOOLS --> PLAN\n    TOOLS --> MEMORY\n    TOOLS --> SUB\n    TOOLS --> SCHED\n    TOOLS --> WORK\n    SUB --> LOOP\n    SCHED --> BOT\n    MCP --> TOOLS\n    MCP --> MCPEX\n    CONTEXT --> STATE\n    MEMORY --> STATE\n    SCHED --> STATE\n    TESTS -. 契约验证 .-> PERMS\n    TESTS -. 契约验证 .-> CONTEXT\n    class CLI,BOT,TG newc\n    class SESSION,LOOP,CALL,PERMS,CONTEXT,TOOLS,SKILLS,PLAN,MEMORY,SUB,SCHED,MCP,DOCS oldc\n    class LLM,MCPEX,STATE,WORK extc\n    class TESTS warnc",
+  "seq": "sequenceDiagram\n    autonumber\n    actor USER as 用户<br/>CLI / Telegram\n    participant ENTRY as agent.main / bot.handle_message\n    participant SESSION as Session<br/>schemas() / messages\n    participant AGENT as agent.run / _loop<br/>MAX_STEPS=20\n    participant CTX as context.py<br/>按上次 prompt_tokens 处理\n    participant LLM as OpenAI 兼容模型 API\n    participant CALL as handle_call<br/>执行前守门\n    participant PERM as PermissionManager<br/>check(name,args)\n    participant TOOL as tools.execute<br/>本地函数 / MCP 工具\n    participant STATE as 工作区 / 状态目录\n\n    USER->>ENTRY: 输入任务；/plan 由用户显式触发\n    ENTRY->>SESSION: 恢复会话并刷新 system prompt\n    Note over SESSION: SYSTEM + AGENTS.md + 技能目录 + 记忆快照\n    ENTRY->>AGENT: run(session, user_input, client)\n    AGENT->>SESSION: 追加 role=user\n    AGENT->>CTX: prompt_tokens 超阈值？\n    alt 大于 HARD_LIMIT=24000\n      CTX->>LLM: 总结旧对话\n      CTX-->>AGENT: system + 摘要对话对 + 最近 2 轮\n    else 大于 SOFT_LIMIT=16000\n      CTX-->>AGENT: 旧 tool content 换占位符，不删消息\n    else 未超阈值\n      CTX-->>AGENT: 原样继续\n    end\n    AGENT->>LLM: messages + session.schemas()\n    LLM-->>AGENT: assistant message\n    alt 有 tool_calls\n      loop 每个工具调用（一轮可多个）\n        AGENT->>CALL: call + session.tools\n        CALL->>CALL: 白名单校验 + json.loads(arguments)\n        CALL->>PERM: check(name,args)\n        alt 硬拒绝 / 计划模式拒绝 / 用户拒绝\n          PERM-->>CALL: Decision(false,reason)\n          CALL-->>AGENT: 权限拒绝字符串\n        else 放行\n          PERM-->>CALL: Decision(true)\n          CALL->>TOOL: execute(name,args)\n          TOOL->>STATE: 读写文件 / shell / 网络 / 状态\n          STATE-->>TOOL: 结果或异常\n          TOOL-->>AGENT: 字符串；异常也转 Error 文本\n        end\n        AGENT->>SESSION: 追加 role=tool + tool_call_id；4000 字截断\n      end\n      AGENT->>LLM: 带工具结果继续下一轮\n      LLM-->>AGENT: 最终 assistant content\n    else 无 tool_calls\n      Note over AGENT: 模型已经给出最终回答\n    end\n    AGENT-->>ENTRY: 最终文本 / 达到最大步数\n    ENTRY->>SESSION: save() 持久化 messages\n    ENTRY-->>USER: 终端打印 / Telegram 分段发送",
+  "flow": "flowchart TB\n    classDef newc fill:#e6f6ec,stroke:#17a45f,stroke-width:2px,color:#0b5c3a\n    classDef oldc fill:#f1f3f6,stroke:#9aa3af,stroke-width:1.2px,stroke-dasharray:5 3,color:#5a6068\n    classDef extc fill:#eaf1fe,stroke:#3574f0,stroke-width:1.6px,color:#1c3257\n    classDef warnc fill:#fff4e0,stroke:#e6a23c,stroke-width:1.6px,color:#7a4101\n    classDef errc fill:#fdecec,stroke:#e5484d,stroke-width:1.8px,color:#b3232a\n\n    START[\"模型返回 tool_call<br/>这是请求，不是已发生的副作用\"]\n    ALLOWED{\"name 在 session.tools ?\"}\n    JSON{\"arguments 是合法 JSON ?\"}\n    HARD{\"PermissionManager 硬规则通过 ?<br/>工作区路径 / skills 只读 / 危险 shell\"}\n    RISK[\"读取 TOOL_RISK<br/>未登记默认 CONFIRM\"]\n    PLAN{\"计划模式且非 SAFE<br/>且不是 submit_plan ?\"}\n    SAFE{\"SAFE 或 always_allowed ?\"}\n    ASK[\"ask(name,args)<br/>终端 / 聊天 / 任务预授权\"]\n    YES{\"用户 y / a ?<br/>a 仅 write_file 可记忆\"}\n    EXEC[\"tools.execute()<br/>注册表查 func，**args 调用\"]\n    KNOWN{\"工具存在且调用成功 ?\"}\n    OUTPUT[\"结果统一为字符串<br/>execute 截断 8000 字\"]\n    APPEND[\"追加 tool 消息<br/>truncate_tool_result 再截断 4000 字<br/>保留 tool_call_id 配对\"]\n    DENY[\"拒绝原因作为 tool 结果<br/>模型可换方案\"]\n    ERROR[\"Error: 异常类型 + 信息<br/>不让主循环崩溃\"]\n    NEXT[\"回到 _loop 调模型<br/>直到最终回答或 20 步上限\"]\n\n    START --> ALLOWED\n    ALLOWED -->|否| DENY\n    ALLOWED -->|是| JSON\n    JSON -->|否| ERROR\n    JSON -->|是| HARD\n    HARD -->|否| DENY\n    HARD -->|是| RISK --> PLAN\n    PLAN -->|是| DENY\n    PLAN -->|否| SAFE\n    SAFE -->|是| EXEC\n    SAFE -->|否| ASK --> YES\n    YES -->|否| DENY\n    YES -->|是| EXEC\n    EXEC --> KNOWN\n    KNOWN -->|未知工具 / 异常| ERROR\n    KNOWN -->|成功| OUTPUT\n    OUTPUT --> APPEND\n    DENY --> APPEND\n    ERROR --> APPEND\n    APPEND --> NEXT\n    class START,ALLOWED,JSON,HARD,RISK,PLAN,SAFE,EXEC,KNOWN,OUTPUT,APPEND,NEXT oldc\n    class ASK,YES warnc\n    class DENY,ERROR errc",
+  "tree": [
+    {"t":"module","n":"agent-from-zero（pyproject.toml）","b":"new","doc":"startup","kw":["agent.main()","OpenAI 兼容"],"children":[
+      {"t":"pkg","n":"入口层","children":[
+        {"t":"class","n":"agent.py：main()","b":"new","doc":"cli","kw":["agent.main()"],"children":[
+          {"t":"method","n":"make_client()：延迟读取 API_KEY","doc":"cli","kw":["OpenAI 兼容"]},
+          {"t":"method","n":"main()：单次 / REPL / /plan","doc":"cli","kw":["CLI 单次 / REPL / /plan"]}
+        ]},
+        {"t":"class","n":"bot.py：常驻 Bot 编排","b":"new","doc":"bot","kw":["bot.main()"],"children":[
+          {"t":"method","n":"handle_message()：白名单 / 会话 / 回滚","doc":"bot","kw":["handle_message()"]},
+          {"t":"method","n":"run_due_tasks()：驱动到期任务","doc":"scheduler","kw":["scheduler.py"]}
+        ]},
+        {"t":"class","n":"telegram.py：长轮询适配器","b":"new","doc":"telegram","kw":["Telegram"],"children":[
+          {"t":"method","n":"fetch() / poll() / send()","doc":"telegram","kw":["fetch / poll / send"]}
+        ]}
+      ]},
+      {"t":"pkg","n":"核心层","children":[
+        {"t":"class","n":"Session：有状态会话","b":"mod","doc":"session","kw":["Session"],"children":[
+          {"t":"method","n":"schemas()：模型可见工具白名单","doc":"session","kw":["schemas()"]},
+          {"t":"method","n":"save()：持久化 messages","doc":"session","kw":["save() 持久化 messages"]}
+        ]},
+        {"t":"class","n":"agent.py：run() / _loop()","b":"mod","doc":"loop","kw":["agent.run() / _loop()"],"children":[
+          {"t":"method","n":"_loop()：模型—工具循环","doc":"loop","kw":["模型—工具循环"]},
+          {"t":"method","n":"handle_call()：工具调用总入口","doc":"handle-call","kw":["handle_call()"]}
+        ]},
+        {"t":"class","n":"permissions.py：PermissionManager","b":"mod","doc":"permissions","kw":["PermissionManager.check()"],"children":[
+          {"t":"method","n":"check()：硬规则 → 风险 → 确认","doc":"permissions","kw":["硬规则 / 风险 / 人工确认"]},
+          {"t":"method","n":"resolve_in_workspace()：路径边界","doc":"permissions","kw":["工作区路径"]}
+        ]},
+        {"t":"class","n":"context.py：三层上下文管理","b":"mod","doc":"context","kw":["context.py"],"children":[
+          {"t":"method","n":"truncate_tool_result()：4000 字头尾保留","doc":"context","kw":["4000 字截断"]},
+          {"t":"method","n":"clear_old_tool_results()：只替换 content","doc":"context","kw":["不删消息"]},
+          {"t":"method","n":"compact()：摘要 + 最近 2 轮","doc":"context","kw":["最近 2 轮"]}
+        ]}
+      ]},
+      {"t":"pkg","n":"能力层","children":[
+        {"t":"class","n":"tools.py：@tool / TOOLS / execute()","b":"old","doc":"tools","kw":["@tool + TOOLS + execute()"],"children":[
+          {"t":"method","n":"本地五工具：list/read/write/shell/fetch","doc":"tools","kw":["本地五工具"]},
+          {"t":"method","n":"execute()：统一分派与异常翻译","doc":"tools","kw":["统一错误字符串"]}
+        ]},
+        {"t":"class","n":"skills.py：技能目录与懒加载","b":"old","doc":"skills","kw":["skills.py"]},
+        {"t":"class","n":"planning.py：计划与审批","b":"old","doc":"planning","kw":["planning.py"]},
+        {"t":"class","n":"memory.py：长期记忆与历史检索","b":"old","doc":"memory","kw":["memory.py"]},
+        {"t":"class","n":"subagent.py：受权子 Agent","b":"old","doc":"subagent","kw":["subagent.py"]},
+        {"t":"class","n":"scheduler.py：任务与心跳","b":"old","doc":"scheduler","kw":["scheduler.py"]}
+      ]},
+      {"t":"pkg","n":"外部集成与验证","children":[
+        {"t":"class","n":"mcp_client.py：MCP stdio 客户端","b":"old","doc":"mcp","kw":["mcp_client.py"]},
+        {"t":"class","n":"tests/：9 个 pytest 文件","b":"old","doc":"tests","kw":["pytest 9 个测试文件"]},
+        {"t":"class","n":"docs/：EP01–EP11 教程","b":"old","doc":"docs","kw":["docs/EP01–EP11"]}
+      ]}
+    ]}
+  ],
+  "docs": [
+    {"id":"startup","b":"复用","t":"先建立 Java 心智模型 — 这不是 Spring 项目","f":"pyproject.toml · src 布局 · Python 3.12 · uv","body":"<ul><li><b>项目本质</b>：一个 OpenAI 兼容模型客户端 + 工具执行循环，没有 Web 框架、依赖注入容器或数据库。</li><li><b>类比</b>：<code>agent.run()</code> 像 Application Service；<code>TOOLS</code> 像 Handler 注册表；<code>PermissionManager</code> 像 Security 授权链。</li><li><b>入口</b>：<code>agent-from-zero</code> 与 <code>agent-bot</code> 类似两个可执行 Application，共享核心服务。</li><li><b>环境</b>：只用 uv；<code>uv sync</code> 还原，<code>uv run pytest -q</code> 验证。</li></ul>"},
+    {"id":"cli","b":"新增","t":"agent.py::main — CLI 启动与装配","f":"src/agent_from_zero/agent.py · main / make_client","body":"<ul><li><b>启动顺序</b>：创建模型客户端 → <code>mcp_client.load_servers()</code> → 创建 <code>Session('default')</code>。MCP 工具因此能进入首批 schema。</li><li><b>两种形态</b>：有命令行参数跑单任务；无参数进入 REPL，多轮共享 messages，退出前逐轮 save。</li><li><b>用户命令</b>：<code>/plan &lt;任务&gt;</code> 由入口识别，不是模型工具；<code>exit/quit</code> 退出。</li><li><b>Java 类比</b>：像 <code>public static void main</code> 手工 new 出依赖；没有 Spring Boot 自动装配。</li></ul>"},
+    {"id":"session","b":"复用","t":"Session — 对话、权限和能力的运行上下文","f":"src/agent_from_zero/agent.py · class Session","body":"<ul><li><b>状态</b>：<code>messages</code>、<code>PermissionManager</code>、上次 <code>prompt_tokens</code>、工具白名单 <code>tools</code>、最新 <code>plan</code>。</li><li><b>启动刷新</b>：恢复 JSON 后覆盖首条 system，避免旧会话保留过期的技能目录；同时拼入项目说明与记忆快照。</li><li><b>两道白名单</b>：<code>schemas()</code> 决定模型看什么；<code>handle_call()</code> 在执行时再次校验，防止模型编造未授权工具。</li><li><b>Java 类比</b>：接近有状态会话上下文 + SecurityContext 的合体，但不是 <code>HttpSession</code>。</li></ul>"},
+    {"id":"loop","b":"复用","t":"run() / _loop() — Agent 的心脏","f":"src/agent_from_zero/agent.py · MAX_STEPS=20","body":"<ul><li><b>循环不变量</b>：模型无 <code>tool_calls</code> 才返回最终文本；有调用则逐个执行、逐条补 tool 消息，再请求模型。</li><li><b>协议关键</b>：每个 assistant 的 tool_call 必须配同 id 的 tool 消息，即使非法 JSON 或权限拒绝也不能漏回。</li><li><b>停止条件</b>：最终回答或最多 20 步；<code>CURRENT</code> 在 finally 中 reset，避免上下文泄漏。</li><li><b>Java 类比</b>：类似 while 循环编排 orchestration，而不是一次 Controller 请求—响应；模型决定下一步，代码决定边界。</li></ul>"},
+    {"id":"handle-call","b":"复用","t":"handle_call() — 把模型意图变成受控调用","f":"src/agent_from_zero/agent.py · handle_call(call, perms, allowed)","body":"<ul><li><b>固定管线</b>：工具白名单 → <code>json.loads</code> → <code>perms.check</code> → <code>execute</code>。</li><li><b>错误即结果</b>：未知许可、坏 JSON、拒绝、工具异常都变成字符串，主循环通常不中断。</li><li><b>安全要点</b>：system prompt 只是行为规范；真正不可绕过的授权发生在 Python 代码。</li><li><b>Java 类比</b>：像 HandlerAdapter 前置参数解析、Security 校验，再调用 Handler。</li></ul>"},
+    {"id":"permissions","b":"调整","t":"PermissionManager — 三道权限闸门","f":"src/agent_from_zero/permissions.py · Risk / Decision / TOOL_RISK","body":"<ul><li><b>第 1 关硬规则</b>：路径必须在 WORKSPACE；skills 只读；危险 shell 直接拒绝，用户也不能放行。</li><li><b>第 2 关风险</b>：SAFE 直通、CONFIRM 问人、DENY 禁用；未登记默认 CONFIRM。计划模式先于 always_allowed 拦截副作用。</li><li><b>第 3 关审批</b>：可注入 <code>ask</code> 统一终端、Telegram、无人值守预授权；只有 write_file 支持本会话一直允许。</li><li><b>双保险</b>：文件工具自身再次调用 <code>resolve_in_workspace</code>；符号链接和 <code>..</code> 会 resolve 后判断。</li><li><b>Java 类比</b>：像 Security FilterChain + AccessDecisionManager + Approval Strategy。</li></ul>"},
+    {"id":"tools","b":"复用","t":"tools.py — 注解式注册表与统一执行器","f":"src/agent_from_zero/tools.py · @tool / TOOLS / execute","body":"<ul><li><b>注册</b>：模块导入时，<code>@tool</code> 把函数与 JSON Schema 写入字典；新增工具不改主循环。</li><li><b>内置五工具</b>：list_dir、read_file、write_file、run_shell、fetch_url。</li><li><b>输出上限</b>：execute 先截到 8000 字；进入 messages 前再截到 4000 字，二者职责不同。</li><li><b>Java 类比</b>：<code>@tool</code> 像组件注册注解，<code>TOOLS</code> 像 <code>Map&lt;String, Handler&gt;</code>，<code>execute</code> 像统一分派器；没有 AOP。</li></ul>"},
+    {"id":"context","b":"调整","t":"context.py — 截断、清理、摘要三层","f":"src/agent_from_zero/context.py · SOFT/HARD 阈值在 agent.py","body":"<ul><li><b>第 1 层</b>：工具结果进 messages 时超过 4000 字，头尾各留一半，兼顾日志末尾错误。</li><li><b>第 2 层</b>：上次真实 prompt_tokens &gt; 16000，旧工具结果替换占位符，保留最近 3 条；<code>[skill]</code> 豁免。</li><li><b>第 3 层</b>：&gt; 24000，用模型总结旧消息，保留 system + 摘要对话对 + 最近 2 个 user 回合。</li><li><b>为什么只改 content</b>：直接删 tool 消息会破坏 tool_call_id 配对；压缩只在 user 边界切。</li><li><b>Java 类比</b>：像分层缓存 eviction + 归档压缩，但触发依据是 API 返回 token，不是本地估算。</li></ul>"},
+    {"id":"skills","b":"复用","t":"skills.py — 常驻项目说明 + 按需技能","f":"src/agent_from_zero/skills.py · discover / parse_skill / load_skill","body":"<ul><li><b>system 快照</b>：AGENTS.md 截断 3000 字常驻；技能只先列 name + description，匹配时再 load_skill。</li><li><b>清理豁免</b>：正文以 <code>[skill]</code> 开头，第 2 层不清理；长技能仍需拆附件，因为普通截断仍生效。</li><li><b>安全</b>：write_file 写 skills 被硬拒绝；第三方技能仍是提示词来源，应视为不可信输入。</li><li><b>Java 类比</b>：像 ResourceLoader 懒加载说明文档，不是动态加载 class/jar。</li></ul>"},
+    {"id":"planning","b":"调整","t":"planning.py — 待办清单不等于计划模式","f":"src/agent_from_zero/planning.py · update_plan / enter_plan_mode / submit_plan","body":"<ul><li><b>update_plan</b>：SAFE，保存最新完整清单，最多一个 in_progress；旧计划工具消息标为已取代。</li><li><b>计划模式</b>：只能由用户 <code>/plan</code> 进入；代码拒绝非 SAFE 工具且不弹确认。</li><li><b>退出方式</b>：模型调用 submit_plan，用户批准计划全文后才恢复 normal；拒绝则继续只读。</li><li><b>边界</b>：批准后的计划是文本，不会验证后续每一步是否严格符合计划。</li></ul>"},
+    {"id":"memory","b":"复用","t":"memory.py — 小记忆快照 + 大历史检索","f":"src/agent_from_zero/memory.py · remember / search_sessions","body":"<ul><li><b>长期记忆</b>：MEMORY.md 一行一条、总上限 2000 字、原子写入；增删改都需确认，replace/remove 必须恰好匹配。</li><li><b>生效时机</b>：仅 Session 创建时快照进 system；中途 remember 不热更新现有 system prompt。</li><li><b>历史检索</b>：search_sessions 只搜 user/assistant 字符串，多个关键词全匹配，最多 5 条；不是向量检索。</li><li><b>隔离提醒</b>：记忆与检索按状态目录共享，不按 Telegram 聊天隔离。</li></ul>"},
+    {"id":"subagent","b":"复用","t":"subagent.py — 独立上下文，权限不放大","f":"src/agent_from_zero/subagent.py · delegate / delegate_parallel","body":"<ul><li><b>子会话</b>：persist=False、独立 system、depth+1，只把最终结论回主 Agent；主对话不复制给子 Agent。</li><li><b>工具约束</b>：explore 只拿 SAFE；worker 排除派生、定时、提交计划、记忆等能力，副作用仍走父 ask。</li><li><b>上限</b>：深度 1、子循环 15 步、并行 3、结论 3000 字；并行仅 explore。</li><li><b>Java 类比</b>：线程池像 ExecutorService；<code>ContextVar</code> 像 ThreadLocal 请求上下文，但不是全局可变单例。</li></ul>"},
+    {"id":"scheduler","b":"调整","t":"scheduler.py + Bot — 串行无人值守任务","f":"src/agent_from_zero/scheduler.py · Scheduler / make_task_ask","body":"<ul><li><b>模型工具</b>：schedule_task/list_tasks/cancel_task；真正的到期扫描由 bot.main 系统代码驱动。</li><li><b>可靠性选择</b>：mark_started 执行前重算并保存 next_run；崩溃不补跑，偏避免重复而非保证不丢。</li><li><b>预授权</b>：只允许 fetch_url/write_file；run_shell、remember、派生任务不可预授权，硬规则仍优先。</li><li><b>心跳</b>：仅严格等于 HEARTBEAT_OK 才静默；任务使用全新非持久会话。</li><li><b>Java 类比</b>：像单节点 TaskScheduler + JSON Job Repository，不是 Quartz 集群。</li></ul>"},
+    {"id":"mcp","b":"复用","t":"mcp_client.py — 把外部进程翻译成普通工具","f":"src/agent_from_zero/mcp_client.py · MCPServer / register_server / load_servers","body":"<ul><li><b>协议</b>：stdio 一行一条 JSON-RPC；initialize → initialized 通知 → tools/list → tools/call。</li><li><b>统一注册</b>：外部工具命名为 <code>mcp__server__tool</code>，写入同一 TOOLS；safe_tools 白名单外默认 CONFIRM。</li><li><b>并发与故障</b>：锁串行请求—响应，读超时 30 秒；单服务器失败不影响其他服务器。</li><li><b>信任边界</b>：mcp.json 的 command 会真实执行，必须在工作区外且只放可信配置。</li><li><b>Java 类比</b>：像 JSON-RPC Client + 动态 Handler 注册，不是 Feign 或服务发现。</li></ul>"},
+    {"id":"bot","b":"新增","t":"bot.py — 常驻应用编排与回滚边界","f":"src/agent_from_zero/bot.py · handle_message / make_chat_ask","body":"<ul><li><b>职责</b>：白名单、每聊天 Session、/reset /tasks /plan、聊天审批、到期任务、保存与发送。</li><li><b>确认期间</b>：非确认消息进入 pending，之后作为新任务处理；默认 120 秒超时视为拒绝。</li><li><b>异常回滚</b>：只恢复 messages，避免半截 tool 协议；文件、命令、网络副作用不会回滚。</li><li><b>并发</b>：单线程串行，长任务和审批会阻塞其他消息与任务。</li></ul>"},
+    {"id":"telegram","b":"新增","t":"telegram.py — 传输适配器，不含 Agent 决策","f":"src/agent_from_zero/telegram.py · Telegram","body":"<ul><li><b>fetch</b>：getUpdates 长轮询，只保留私聊文本，推进 offset。</li><li><b>poll</b>：优先交还 pending，再拉新消息；<b>send</b> 按 4000 字切段。</li><li><b>可靠性边界</b>：offset 在业务处理前推进，进程崩溃可能丢消息，不是可靠 MQ。</li><li><b>Java 类比</b>：像 Channel Adapter + Client，不像 Servlet Controller。</li></ul>"},
+    {"id":"tests","b":"测试","t":"tests/ — 重点验证协议、安全与状态契约","f":"tests/ · 9 个测试文件 · pytest","body":"<ul><li><b>安全</b>：越界即使用户同意也拒绝、危险命令、未知工具默认确认、计划模式、任务预授权、子 Agent 限权。</li><li><b>上下文</b>：截断头尾、清理不破坏配对、只在 user 处压缩、会话目录在工作区外。</li><li><b>集成</b>：MCP 测试真实启动 demo server；Bot 测试白名单、确认缓冲与异常回滚。</li><li><b>隔离</b>：conftest 在导入源码前把 WORKSPACE 和 STATE_DIR 指向临时目录，避免测试碰真实状态。</li></ul>"},
+    {"id":"docs","b":"复用","t":"docs/EP01–EP11 — 代码按课程逐层演进","f":"docs/01-agent-minimal-loop.md … 11-agent-memory.md","body":"<ul><li><b>推荐阅读序</b>：最小循环 → 工具 → 权限 → 上下文 → 技能 → 渠道 → 调度 → MCP → 子 Agent → 计划 → 记忆。</li><li><b>读源码顺序</b>：先 agent.py + tools.py，再 permissions.py + context.py；其余都是挂接能力。</li><li><b>避免误读</b>：教程中的每课是增量，当前 EP11 才是完整现状，不要把早期章节的简化代码当成现行实现。</li></ul>"}
+  ],
+  "tour": [
+    {"tab":"over","tree":null,"sl":"架构鸟瞰","title":"第 1 站 · 先建立整体地图","text":"把项目看成 <b>入口层 → Agent 核心 → 工具能力 → 外部系统</b>。它没有 Spring 容器；最接近 Java Application Service 的是 agent.run()，真正智能来自模型，工程边界都在 Python 代码。"},
+    {"tab":"over","tree":"agent.py：main()","sl":"启动装配","title":"第 2 站 · 两个入口，共享一个核心","text":"CLI 与 Telegram Bot 都先加载 MCP，再创建 Session。前者像命令行 Application，后者像常驻消息消费者；二者最终调用同一个 run(session, input, client)。"},
+    {"tab":"over","tree":"Session：有状态会话","sl":"会话状态","title":"第 3 站 · Session 保存什么","text":"Session 聚合 messages、权限、工具白名单、prompt_tokens 和 plan。启动时恢复消息并刷新 system prompt；schemas() 只暴露允许的工具，执行层还会再校验一次。"},
+    {"tab":"seq","tree":"agent.py：run() / _loop()","sl":"模型工具循环","title":"第 4 站 · 一次请求如何走完","text":"切到时序图看主链：追加 user → 请求模型 → 有 tool_calls 就逐个执行并补 tool 消息 → 再请求模型。无工具调用才结束；这就是 Agent 与普通单次 LLM 调用的区别。"},
+    {"tab":"flow","tree":"handle_call()","sl":"受控执行","title":"第 5 站 · 模型只能提出调用","text":"切到流程图：白名单、JSON、权限三道前置检查后才会 execute。拒绝和异常也回 tool 消息，保证协议完整并让模型换方案；最大 20 步防失控。"},
+    {"tab":"flow","tree":"PermissionManager","sl":"权限闸门","title":"第 6 站 · 安全边界在代码，不在提示词","text":"硬规则不可由用户放行；风险分级决定 SAFE / CONFIRM / DENY；ask 回调适配终端、聊天和任务预授权。计划模式在 always_allowed 之前拦截副作用。"},
+    {"tab":"seq","tree":"context.py","sl":"上下文三层","title":"第 7 站 · 为什么不会无限撑爆上下文","text":"工具结果先截 4000 字；超过软阈值只清旧 content，超过硬阈值才摘要。只在 user 回合切，绝不留下孤立 tool_call_id；阈值使用 API 返回的真实 prompt_tokens。"},
+    {"tab":"over","tree":"subagent.py","sl":"扩展能力","title":"第 8 站 · 外围能力如何挂接","text":"技能、计划、记忆、子 Agent、定时任务、MCP 最终都复用同一工具注册与权限链。子 Agent 是独立 Session，深度最多 1；MCP 把子进程能力翻译成普通工具，不另起主循环。"},
+    {"tab":"over","tree":null,"sl":"读码路线","title":"第 9 站 · 推荐读码与验证顺序","text":"先读 <code>agent.py</code> 的 Session/run/handle_call，再读 tools、permissions、context；之后按兴趣读扩展模块。运行 <code>uv run pytest -q</code> 验证安全与协议契约；自由探索时点击任意树节点联动图和说明卡。"}
+  ]
+}

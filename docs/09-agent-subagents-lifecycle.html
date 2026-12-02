@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP09 子 Agent · 一次嵌套的 Agent 循环</title>
+<style>
+:root{
+  --bg:#f6f7f9;--fg:#18202b;--muted:#5d6876;--border:#dfe3e9;--card:#fff;
+  --accent:#315efb;--accent-bg:#eaf0ff;--code:#eef1f5;--green:#16794c;--green-bg:#e8f6ef;
+  --orange:#a3540b;--orange-bg:#fff3e4;--red:#b42332;--red-bg:#fdecef;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#101318;--fg:#e7eaf0;--muted:#9aa5b4;--border:#2b323d;--card:#171c23;
+  --accent:#91abff;--accent-bg:#192441;--code:#20262f;--green:#65d49a;--green-bg:#13291f;
+  --orange:#efb16d;--orange-bg:#302315;--red:#ff929e;--red-bg:#321a20;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1060px;margin:auto;padding:38px 24px 80px}
+h1{font-size:30px;line-height:1.35;margin:0 0 8px}h2{font-size:21px;margin:48px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+h3{font-size:16px;margin:24px 0 8px}p{margin:8px 0}.sub,.muted{color:var(--muted)}.sub{font-size:13px}.lede{font-size:17px;max-width:880px}
+code{font: .9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code);padding:2px 5px;border-radius:4px}
+pre{background:var(--code);padding:15px 18px;border-radius:10px;overflow:auto;line-height:1.65}pre code{background:none;padding:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin:14px 0}
+.note{border-left:3px solid var(--accent);background:var(--accent-bg);padding:10px 15px;margin:14px 0;border-radius:0 8px 8px 0}
+.warn{border-left:3px solid var(--orange);background:var(--orange-bg);padding:10px 15px;margin:14px 0;border-radius:0 8px 8px 0}
+.big-idea{font-size:20px;line-height:1.65;padding:20px 24px;border:1px solid var(--accent);background:var(--accent-bg);border-radius:12px;margin:22px 0}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:18px 0}.node{position:relative;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:12px 10px;font-size:13px;line-height:1.5}
+.node:not(:last-child):after{content:"→";position:absolute;right:-10px;top:34%;color:var(--accent);z-index:2;font-weight:700}.node b{display:block;color:var(--accent);margin-bottom:4px}.node small{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.boundary{border-top:3px solid var(--accent);background:var(--card);padding:14px;border-radius:8px;font-size:13px}.boundary b{font-size:15px}.boundary p{color:var(--muted);margin-bottom:0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--border);padding:9px 10px}th{color:var(--muted);font-size:13px}.yes{color:var(--green);font-weight:600}.no{color:var(--red);font-weight:600}.partial{color:var(--orange);font-weight:600}
+.stack{display:flex;flex-direction:column;gap:5px;margin:14px 0}.frame{font:13px ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--border);border-radius:6px;padding:7px 12px}.frame.active{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+button{font:inherit;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:7px;padding:7px 14px;cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.step-label{color:var(--muted);font-size:13px;margin-left:auto}
+.walk{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.stage-title{font-size:18px;margin:0 0 5px}.stage-text{min-height:80px}.events{border:1px solid var(--border);border-radius:8px;overflow:hidden}.event{display:grid;grid-template-columns:76px 1fr;gap:8px;padding:8px 11px;border-bottom:1px solid var(--border);font:12px/1.55 ui-monospace,Consolas,monospace}.event:last-child{border:0}.event span:first-child{color:var(--muted)}
+.gates{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr;gap:6px;align-items:stretch;margin:16px 0}.gate{padding:14px;border:1px solid var(--border);border-radius:9px;background:var(--card);font-size:13px}.gate b{display:block;font-size:15px;margin-bottom:4px}.arrow{display:grid;place-items:center;color:var(--accent);font-size:20px}
+.lanes{display:grid;grid-template-columns:105px 1fr;gap:7px 12px;align-items:center;font:13px ui-monospace,Consolas,monospace}.lane-label{color:var(--muted)}.bar{padding:7px 10px;border-radius:6px;background:var(--accent-bg);border:1px solid var(--accent)}
+ul{margin:8px 0;padding-left:22px}li{margin:5px 0}.small{font-size:13px}.center{text-align:center}
+@media(max-width:800px){.flow{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";right:50%;top:auto;bottom:-23px}.grid4{grid-template-columns:1fr 1fr}.walk,.grid2{grid-template-columns:1fr}.gates{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}main{padding:24px 16px 60px}}
+</style>
+</head>
+<body>
+<main>
+<h1>EP09 子 Agent：一次嵌套的 Agent 循环</h1>
+<p class="sub">从 <code>delegate</code> 调用出发，串起会话隔离、工具权限、ContextVar 与并行调度 · 代码：<code>subagent.py</code> / <code>agent.py</code></p>
+
+<p class="lede">这套实现没有另一套 Agent 引擎。它只是<strong>把完整的 Agent 循环包装成一个工具</strong>：主 Agent 调用它，里面新建会话、再次运行 <code>run()</code>，最后只把结论文本带回来。</p>
+
+<div class="big-idea"><strong>一句话总纲：</strong>子 Agent 不是新进程，也不是长期在线的队友；它是主 Agent 工具调用栈里的一次<strong>同步、独立、用完即弃的 <code>run()</code></strong>。</div>
+
+<h2>1. 先看全景：普通工具的位置，装进了一整个 Agent</h2>
+<p>普通工具接收参数、返回字符串。<code>delegate</code> 也遵守这个接口，只是它内部不是读一个文件，而是运行一个完整 Agent。</p>
+
+<div class="flow">
+  <div class="node"><b>主 Agent</b>决定调用 <code>delegate(task, kind)</code><small>此时主循环暂停等待</small></div>
+  <div class="node"><b>_spawn()</b>创建临时 <code>Session</code><small>新上下文、新权限、新工具集</small></div>
+  <div class="node"><b>子 run()</b>反复调模型与工具<small>最多 15 步</small></div>
+  <div class="node"><b>回收结论</b>异常转文本，结果限长 3000 字<small>子会话不保存</small></div>
+  <div class="node"><b>回到主 Agent</b>结论成为一条普通 tool 消息<small>主循环继续</small></div>
+</div>
+
+<pre><code>agent._loop()                         # 主 Agent 已经在运行
+  └─ handle_call(delegate)
+      └─ tools.execute("delegate", args)
+          └─ subagent.delegate()
+              └─ subagent._spawn()
+                  └─ agent.run(sub, task, ...)   # 嵌套进入同一个引擎
+                      └─ agent._loop(sub, ...)   # 子 Agent 自己的完整循环</code></pre>
+
+<div class="note"><strong>“子 Agent 是工具”不是比喻。</strong>对主循环来说，<code>delegate</code> 与 <code>read_file</code> 的返回方式完全一样：都是字符串，都会追加为 tool 消息。差别只在工具内部做了多少事。</div>
+
+<h2>2. 一次调用走到底：状态在哪一步发生变化</h2>
+<p class="muted">按顺序推进，不需要把会话、权限和 ContextVar 当成互不相关的知识点。它们都在这一条调用链上出现。</p>
+
+<div class="card">
+  <div class="controls">
+    <button class="primary" id="next">下一步</button><button id="prev">上一步</button><button id="reset">重置</button>
+    <span class="step-label" id="counter"></span>
+  </div>
+  <div class="walk">
+    <div>
+      <h3 class="stage-title" id="stageTitle"></h3>
+      <p class="stage-text" id="stageText"></p>
+      <div class="stack" id="stack"></div>
+    </div>
+    <div class="events" id="events"></div>
+  </div>
+</div>
+
+<h2>3. 上下文为什么能隔离：不是摘要，而是根本不合并</h2>
+<div class="grid2">
+  <div class="card"><h3>主 Agent 的 <code>messages</code></h3><pre><code>system：主 Agent 的完整说明
+user：用户原始任务
+assistant：调用 delegate(...)
+tool：[子Agent 的结论] …
+assistant：综合后的回答</code></pre><p class="muted">主 Agent 只知道“派了什么任务、收回了什么结论”。</p></div>
+  <div class="card"><h3>子 Agent 的 <code>messages</code></h3><pre><code>system：SUB_SYSTEM
+user：task 任务说明
+assistant：调用 read_file(...)
+tool：大量文件内容
+assistant：最终结论</code></pre><p class="muted">文件原文和中间调用只进入 <code>sub.messages</code>，用完即弃。</p></div>
+</div>
+<p><code>Session</code> 新建时只有一条 system，<code>run(sub, task, ...)</code> 再追加 task。父子两份消息列表没有合并操作，所以子 Agent 的调查过程天然不会污染主上下文。</p>
+<div class="warn"><strong>代价：</strong><code>task</code> 是父子之间唯一的任务输入。子 Agent 不知道用户之前说过什么，也不知道主 Agent 已经发现了什么；任务目标、范围和返回格式必须写完整。</div>
+
+<h2>3.1 独立不等于一切新建：继承关系一览</h2>
+<table>
+  <tr><th>状态或依赖</th><th>关系</th><th>代码如何做到</th></tr>
+  <tr><td>对话 <code>messages</code></td><td class="no">独立</td><td>新建 <code>Session</code></td></tr>
+  <tr><td>system prompt</td><td class="no">独立</td><td><code>system=SUB_SYSTEM</code>，不调用 <code>build_system()</code></td></tr>
+  <tr><td>权限管理器</td><td class="no">独立</td><td>新建 <code>PermissionManager</code>，不继承 <code>always_allowed</code></td></tr>
+  <tr><td>计划模式</td><td class="yes">继承</td><td><code>sub.perms.mode = parent.perms.mode</code></td></tr>
+  <tr><td>人工确认渠道</td><td class="yes">继承</td><td><code>ask=parent.perms.ask</code></td></tr>
+  <tr><td>模型客户端与模型名</td><td class="yes">复用</td><td>将 <code>client</code>、<code>model</code> 传给子 <code>run()</code></td></tr>
+  <tr><td>日志出口</td><td class="partial">复用并加标签</td><td><code>log(f"  [{tag}] {m}")</code></td></tr>
+  <tr><td>会话深度</td><td class="partial">加一</td><td><code>depth=parent.depth + 1</code></td></tr>
+  <tr><td>token 状态、计划清单</td><td class="no">独立</td><td>新会话的 <code>prompt_tokens = 0</code>、<code>plan = []</code></td></tr>
+  <tr><td>磁盘会话</td><td class="no">不加载、不保存</td><td><code>persist=False</code></td></tr>
+</table>
+<div class="note">因为子 Agent 使用固定 <code>SUB_SYSTEM</code>，它也不会自动获得主 system 中的 <code>AGENTS.md</code>、技能目录和记忆快照。它可能仍有 <code>load_skill</code> 等工具，但没有主 Agent 启动时的那份环境说明。</div>
+
+<h2>4. 谁把父会话交给 <code>delegate</code>：<code>CURRENT</code> 的作用</h2>
+<p>模型只传 <code>task</code> 和 <code>kind</code>，但 <code>_spawn()</code> 还需要父会话、client、model 和 log。它们由 <code>agent.CURRENT</code> 提供。</p>
+<pre><code>CURRENT = contextvars.ContextVar("current_run", default=None)
+
+def run(session, user_input, client, model=MODEL, log=print, ...):
+    token = CURRENT.set((session, client, model, log))
+    try:
+        return _loop(...)
+    finally:
+        CURRENT.reset(token)</code></pre>
+<p>进入子 <code>run()</code> 时，<code>CURRENT</code> 临时指向子会话；退出时 <code>reset(token)</code> 恢复父会话。这既支持嵌套，也避免并行线程共享一个普通全局变量而互相覆盖。</p>
+<div class="note"><strong>它传的不是任务数据，而是运行环境。</strong>任务数据只走 <code>task</code>；父会话、客户端和日志等隐式依赖走 <code>ContextVar</code>。</div>
+
+<h2>5. 子 Agent 能做什么：三层过滤，而不是一句“只读”</h2>
+<div class="gates">
+  <div class="gate"><b>① 工具清单</b><code>toolset(kind)</code> 从全局 <code>TOOLS</code> 减去 <code>NEVER_FOR_SUB</code>；explore 再只保留 <code>SAFE</code>。</div>
+  <div class="arrow">→</div>
+  <div class="gate"><b>② 模型说明书</b><code>session.schemas()</code> 只发送清单内的工具定义，让模型知道哪些能力可用。</div>
+  <div class="arrow">→</div>
+  <div class="gate"><b>③ 执行与权限</b><code>handle_call</code> 再查清单，随后 <code>perms.check</code> 查硬规则、风险和人工确认。</div>
+</div>
+<p>说明书被裁剪不是安全边界，因为模型可能编造一个没见过的工具名。真正的执行层检查是：</p>
+<pre><code>if allowed is not None and name not in allowed:
+    return f"Error: 当前不能使用工具 {name}"
+decision = perms.check(name, args)</code></pre>
+<div class="grid2">
+  <div class="card"><h3><code>explore</code></h3><p>只拿风险表中的 <code>SAFE</code> 工具。以后新增的 SAFE 工具也会自动进入清单。</p><p class="muted">注意：<code>fetch_url</code> 当前是 CONFIRM，因此 explore 不能直接抓取网页。</p></div>
+  <div class="card"><h3><code>worker</code></h3><p>可以拿到写文件、执行命令等工具，但每个具体操作仍须通过权限检查。</p><p class="muted">计划模式下，即使 worker 清单里有写工具，也会被权限层直接拒绝。</p></div>
+</div>
+<p><code>NEVER_FOR_SUB</code> 还排除了 <code>submit_plan</code> 和 <code>remember</code>：继续派生、定时任务、提交计划和写长期记忆，都保留给主 Agent。</p>
+<div class="note"><strong>为什么 <code>delegate</code> 自身可以是 SAFE？</strong>因为“创建子会话”不直接修改外部状态；子 Agent 内部每次真正有副作用的操作，仍会独立接受权限检查。</div>
+
+<h2>6. 权限继承：同一个确认人，不是同一份授权</h2>
+<p><code>ask=parent.perms.ask</code> 复用的是确认渠道：终端仍问终端，Telegram 仍走聊天，无人值守任务仍走预授权。但是子 Agent 拥有自己的 <code>PermissionManager</code>。</p>
+<div class="big-idea">父 Agent 曾选择“本会话一直允许写文件”，子 Agent <strong>不会继承</strong>这条授权；但父 Agent 若处于计划模式，子 Agent <strong>必须继承</strong>这个只读约束。</div>
+<p>所以子 Agent 的权限原则是：<strong>借用确认渠道，不借用授权余额；全局模式约束继续有效。</strong></p>
+
+<h2>7. 并行并没有创造另一种 Agent，只是同时运行多个 <code>_spawn()</code></h2>
+<pre><code>with ThreadPoolExecutor(MAX_PARALLEL) as pool:
+    futures = [pool.submit(_spawn, task, "explore", parent,
+                           client, model, log, i + 1)
+               for i, task in enumerate(tasks)]
+    return "\n\n".join(f.result() for f in futures)</code></pre>
+<div class="lanes">
+  <div class="lane-label">主 Agent</div><div class="bar">调用 delegate_parallel，然后同步等待全部结果</div>
+  <div class="lane-label">子 Agent 1</div><div class="bar">独立 Session → run() → 结论 1</div>
+  <div class="lane-label">子 Agent 2</div><div class="bar">独立 Session → run() → 结论 2</div>
+  <div class="lane-label">子 Agent 3</div><div class="bar">独立 Session → run() → 结论 3</div>
+</div>
+<ul>
+  <li>并行版固定 <code>kind="explore"</code>，最多 3 个；不会并行派出 worker。</li>
+  <li>日志可以交错，但最终结果按输入任务顺序拼接，而不是按完成顺序。</li>
+  <li>这是“同时开始、全部结束再返回”：一个任务卡住，主 Agent 就一直等。</li>
+  <li>每个子 <code>run()</code> 在自己的线程里设置 <code>CURRENT</code>，因此运行环境不会串线。</li>
+</ul>
+
+<h2>8. 出口统一：结论、错误、超限都变成文本</h2>
+<table>
+  <tr><th>子 Agent 的结局</th><th>主 Agent 收到什么</th></tr>
+  <tr><td>正常完成</td><td><code>[子Agent 的结论]\n最终回答</code></td></tr>
+  <tr><td>运行中抛出异常</td><td><code>[子Agent 出错] 异常类型: 信息</code>，主循环继续</td></tr>
+  <tr><td>达到 15 步</td><td>通用的“达到最大步数，已停止”文本</td></tr>
+  <tr><td>结论超过 3000 字符</td><td>截断后的结论和截断说明</td></tr>
+  <tr><td>尝试继续派生</td><td>工具清单已排除；直接调用还会被 <code>depth</code> 检查拒绝</td></tr>
+</table>
+<p>异常被子工具转换成普通结果，主 Agent 可以换路、自己处理或向用户报告。并行时，一个子 Agent 的错误文本也不会天然抹掉其他结论。</p>
+
+<h2>9. 收束：所有代码都在维护四条边界</h2>
+<div class="grid4">
+  <div class="boundary"><b>上下文边界</b><p>新 messages、新 system、不持久化、只回结论。</p></div>
+  <div class="boundary"><b>能力边界</b><p>按 kind 计算工具集，说明书和执行层双重限制。</p></div>
+  <div class="boundary"><b>权限边界</b><p>新授权状态，复用确认渠道，继承计划模式。</p></div>
+  <div class="boundary"><b>调度边界</b><p>同步等待、最多一层、15 步、最多三个只读并行。</p></div>
+</div>
+<div class="big-idea"><strong>最终记忆版本：</strong>主 Agent 通过 <code>delegate</code> 嵌套进入另一个独立 Agent 循环；子 Agent 带着自己的上下文、工具和授权状态工作，复用父 Agent 的模型客户端与确认渠道；结束后子会话被丢弃，只有一段带标签、限长的结论文本回到主会话。</div>
+
+<h2>10. 什么时候值得派</h2>
+<div class="grid2">
+  <div class="card"><h3>适合</h3><ul><li>输入能一次写清楚</li><li>调查过程可能很长</li><li>最终只需要较小结论</li><li>多个调查彼此独立</li></ul><p class="muted">例如：定位功能实现、阅读模块并总结、独立代码评审。</p></div>
+  <div class="card"><h3>不适合</h3><ul><li>必须依赖完整聊天背景</li><li>父子需要频繁讨论和纠偏</li><li>多方必须共享中间状态</li><li>多个写入者紧密修改同一代码</li></ul><p class="muted">此时隔离带来的信息损失，可能大于上下文收益。</p></div>
+</div>
+<p class="muted small">本页是代码结构讲解，不包含运行结果。行为依据：<code>src/agent_from_zero/subagent.py</code>、<code>agent.py</code>、<code>permissions.py</code> 及 <code>tests/test_subagent.py</code>。</p>
+</main>
+<script>
+const stages = [
+  {title:"① 主 Agent 决定派生",text:"主循环收到模型的 delegate 工具调用。此时还没有子会话；主 Agent 只是准备执行一个工具。",stack:["agent._loop()  [主 Agent]","handle_call(delegate)"],events:[["主 system","主 Agent 的完整说明"],["user","用户原始任务"],["assistant","delegate(task, kind='explore')"]]},
+  {title:"② CURRENT 找回运行环境",text:"delegate 的参数里没有父会话。_current() 从 ContextVar 取出 parent、client、model、log，并检查当前深度。",stack:["agent._loop()  [主 Agent]","delegate()","_current()"],events:[["CURRENT","parent = 主 Session"],["复用","client / model / log"],["检查","parent.depth < MAX_DEPTH"]]},
+  {title:"③ _spawn 创建独立会话",text:"新 Session 使用 SUB_SYSTEM、按 kind 计算的工具集、独立权限管理器；只复制 ask 和计划模式，persist=False。",stack:["agent._loop()  [主 Agent]","delegate()","_spawn()  [创建 sub]"],events:[["sub system","你是一个子 Agent…"],["sub tools","只有 explore 的 SAFE 工具"],["sub perms","新授权 + ask + mode"],["persist","False"]]},
+  {title:"④ 嵌套进入子 run()",text:"子 run() 把 task 作为唯一用户消息，并将 CURRENT 临时切换为子会话。主 Agent 仍在工具调用里同步等待。",stack:["agent._loop()  [主 Agent，等待]","delegate()","agent.run()  [子 Agent]","agent._loop()  [子 Agent]"],events:[["sub user","完整 task 任务说明"],["CURRENT","切换为 sub Session"],["parent","主 messages 未改变"]]},
+  {title:"⑤ 子 Agent 完成自己的循环",text:"子 Agent 读取文件、收到原文、继续请求模型。这些消息只进入 sub.messages，不会追加到父会话。",stack:["agent._loop()  [主 Agent，等待]","agent._loop()  [子 Agent]","handle_call(read_file)"],events:[["assistant","read_file(path)"],["sub tool","大量文件原文"],["sub msg","只追加到 sub.messages"]]},
+  {title:"⑥ 子 run() 返回并恢复现场",text:"子 Agent 给出最终文本，finally 恢复 CURRENT。_spawn 将异常转成文本，并把正常结论限制为 3000 字符。",stack:["agent._loop()  [主 Agent，等待]","_spawn()  [回收结论]"],events:[["sub result","简洁的最终结论"],["CURRENT","恢复 parent"],["sub Session","不保存，用完即弃"]]},
+  {title:"⑦ 主 Agent 把结论当工具结果",text:"主循环追加一条 tool 消息，然后继续请求模型。主上下文没有子 Agent 的文件原文和中间调用。",stack:["agent._loop()  [主 Agent]","handle_call()  [返回字符串]"],events:[["main tool","[子Agent 的结论] …"],["assistant","综合结论，回答用户"],["隔离","没有合并 sub.messages"]]}
+];
+let index=0;
+const $=id=>document.getElementById(id);
+function render(){
+  const s=stages[index];
+  $("counter").textContent=`${index+1} / ${stages.length}`;
+  $("stageTitle").textContent=s.title;$("stageText").textContent=s.text;
+  $("stack").innerHTML=s.stack.map((x,i)=>`<div class="frame ${i===s.stack.length-1?"active":""}">${x}</div>`).join("");
+  $("events").innerHTML=s.events.map(([a,b])=>`<div class="event"><span>${a}</span><span>${b}</span></div>`).join("");
+  $("prev").disabled=index===0;$("next").disabled=index===stages.length-1;
+}
+$("next").onclick=()=>{if(index<stages.length-1){index++;render()}};
+$("prev").onclick=()=>{if(index>0){index--;render()}};
+$("reset").onclick=()=>{index=0;render()};
+render();
+</script>
+</body>
+</html>

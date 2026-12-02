@@ -1,0 +1,67 @@
+{
+  "success": true,
+  "input": "D:\\my-code\\explore\\agent-from-zero\\docs\\code-map\\agent-from-zero-onboarding\\agent-from-zero-onboarding-20261125.html",
+  "tabs": [
+    "over",
+    "seq",
+    "flow"
+  ],
+  "viewport": {
+    "width": 1920,
+    "height": 1200
+  },
+  "checks": [
+    "mermaid-real-render",
+    "welcome-dismissed",
+    "panels-populated",
+    "tab-switching",
+    "three-panel-linkage",
+    "scroll-follow-redraw",
+    "doc-filter",
+    "tree-search",
+    "tour-walk",
+    "offline-and-no-errors",
+    "svg-export"
+  ],
+  "files": [
+    "agent-from-zero-onboarding-20261125-联动预览.png",
+    "agent-from-zero-onboarding-20261125-over.svg",
+    "agent-from-zero-onboarding-20261125-seq.svg",
+    "agent-from-zero-onboarding-20261125-flow.svg",
+    "agent-from-zero-onboarding-20261125-全景.png"
+  ],
+  "svgSizes": [
+    {
+      "tab": "over",
+      "w": 1062,
+      "h": 493
+    },
+    {
+      "tab": "seq",
+      "w": 0,
+      "h": 0
+    },
+    {
+      "tab": "flow",
+      "w": 0,
+      "h": 0
+    }
+  ],
+  "counts": {
+    "tree": 37,
+    "docs": 18,
+    "rail": 9
+  },
+  "linkage": {
+    "node": true,
+    "wires": 2,
+    "doc": true
+  },
+  "scrollFollow": {
+    "docs": true,
+    "tree": "dispatch-ok"
+  },
+  "tourStops": 9,
+  "externalRequests": [],
+  "runtimeErrors": []
+}

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP10 计划模式 · 待办清单与执行闸门</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#18202b;--muted:#5d6876;--border:#dfe3e9;--card:#fff;--accent:#315efb;--accent-bg:#eaf0ff;--code:#eef1f5;--green:#16794c;--green-bg:#e8f6ef;--orange:#a3540b;--orange-bg:#fff3e4;--red:#b42332;--red-bg:#fdecef}
+@media(prefers-color-scheme:dark){:root{--bg:#101318;--fg:#e7eaf0;--muted:#9aa5b4;--border:#2b323d;--card:#171c23;--accent:#91abff;--accent-bg:#192441;--code:#20262f;--green:#65d49a;--green-bg:#13291f;--orange:#efb16d;--orange-bg:#302315;--red:#ff929e;--red-bg:#321a20}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1060px;margin:auto;padding:38px 24px 80px}
+h1{font-size:30px;line-height:1.35;margin:0 0 8px}h2{font-size:21px;margin:48px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border)}h3{font-size:16px;margin:20px 0 8px}p{margin:8px 0}.sub,.muted{color:var(--muted)}.sub{font-size:13px}.lede{font-size:17px;max-width:880px}
+code{font:.9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code);padding:2px 5px;border-radius:4px}pre{background:var(--code);padding:15px 18px;border-radius:10px;overflow:auto;line-height:1.65}pre code{background:none;padding:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin:14px 0}.note{border-left:3px solid var(--accent);background:var(--accent-bg);padding:10px 15px;margin:14px 0;border-radius:0 8px 8px 0}.warn{border-left:3px solid var(--orange);background:var(--orange-bg);padding:10px 15px;margin:14px 0;border-radius:0 8px 8px 0}
+.big-idea{font-size:20px;line-height:1.65;padding:20px 24px;border:1px solid var(--accent);background:var(--accent-bg);border-radius:12px;margin:22px 0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.track{border-top:3px solid var(--accent);background:var(--card);padding:16px;border-radius:9px}.track.todo{border-top-color:var(--green)}.track h3{margin-top:0}.track .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--code);color:var(--muted)}
+.stateflow{display:grid;grid-template-columns:1fr 34px 1fr 34px 1fr;gap:5px;align-items:center;margin:18px 0}.state{border:1px solid var(--border);border-radius:9px;background:var(--card);padding:14px;text-align:center}.state b{display:block}.state small{color:var(--muted)}.state.plan{border-color:var(--orange);background:var(--orange-bg)}.state.normal{border-color:var(--green);background:var(--green-bg)}.arrow{text-align:center;color:var(--accent);font-size:21px}.arrow-label{text-align:center;font-size:11px;color:var(--muted)}
+button{font:inherit;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:7px;padding:7px 14px;cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}button.approve{background:var(--green);color:#fff;border-color:var(--green)}button.reject{color:var(--red);border-color:var(--red)}button:disabled{opacity:.4;cursor:default}.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.step-label{color:var(--muted);font-size:13px;margin-left:auto}
+.walk{display:grid;grid-template-columns:1.08fr .92fr;gap:16px}.stage-title{font-size:18px;margin:0 0 5px}.stage-text{min-height:80px}.trace{display:flex;flex-direction:column;gap:5px;margin:14px 0}.frame{font:13px ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--border);border-radius:6px;padding:7px 12px}.frame.active{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+.events{border:1px solid var(--border);border-radius:8px;overflow:hidden}.event{display:grid;grid-template-columns:95px 1fr;gap:8px;padding:8px 11px;border-bottom:1px solid var(--border);font:12px/1.55 ui-monospace,Consolas,monospace}.event:last-child{border:0}.event span:first-child{color:var(--muted)}.event.good{background:var(--green-bg)}.event.bad{background:var(--red-bg)}
+.gates{display:grid;grid-template-columns:1fr 25px 1fr 25px 1fr 25px 1fr;gap:5px;align-items:stretch;margin:16px 0}.gate{padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--card);font-size:12.5px}.gate b{display:block;font-size:14px;margin-bottom:4px}.gate.hot{border-color:var(--orange);background:var(--orange-bg)}.gate .num{color:var(--accent);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--border);padding:9px 10px}th{color:var(--muted);font-size:13px}.yes{color:var(--green);font-weight:600}.no{color:var(--red);font-weight:600}.orange{color:var(--orange);font-weight:600}
+.todo-demo{font:13px/1.8 ui-monospace,Consolas,monospace;background:var(--code);padding:14px;border-radius:8px}.done{color:var(--green)}.doing{color:var(--orange)}.old{color:var(--muted);text-decoration:line-through}.pill{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--code);font-size:12px}
+.boundary{border-top:3px solid var(--accent);background:var(--card);padding:14px;border-radius:8px;font-size:13px}.boundary b{font-size:15px}.boundary p{color:var(--muted);margin-bottom:0}ul{margin:8px 0;padding-left:22px}li{margin:5px 0}.small{font-size:13px}
+@media(max-width:800px){.grid4{grid-template-columns:1fr 1fr}.walk,.grid2{grid-template-columns:1fr}.stateflow,.gates{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}main{padding:24px 16px 60px}.event{grid-template-columns:82px 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>EP10 计划模式：待办清单与执行闸门</h1>
+<p class="sub">从 <code>/plan</code> 到批准执行，串起 <code>planning.py</code>、<code>permissions.py</code>、会话状态与 SubAgent</p>
+<p class="lede">这里其实有两条独立机制：<strong>待办清单帮助模型管理过程，计划模式帮助用户控制执行。</strong>一条解决“做到一半忘了”，另一条解决“方向理解错了却已经动手”。</p>
+<div class="big-idea"><strong>一句话总纲：</strong><code>update_plan</code> 是模型的自我管理；计划模式是用户施加的权限闸门。前者靠模型主动维护，后者由代码强制。</div>
+
+<h2>1. 先分清两条线：它们可以配合，但不互相依赖</h2>
+<div class="grid2">
+  <div class="track todo"><h3>待办清单 <span class="tag">过程管理</span></h3><p><code>update_plan(steps)</code> 保存步骤和状态，让后续模型请求持续看见当前进度。</p><ul><li>普通模式、计划模式都能用</li><li>是 <code>SAFE</code> 工具，不需要确认</li><li>模型可以选择不使用</li><li>不限制任何写操作</li></ul></div>
+  <div class="track"><h3>计划模式 <span class="tag">权限治理</span></h3><p>用户通过 <code>/plan</code> 设置 <code>perms.mode = "plan"</code>，批准之前禁止副作用。</p><ul><li>由用户进入，模型不能自行进入</li><li>由权限代码强制只读</li><li>通过 <code>submit_plan</code> 审批退出</li><li>不要求先生成待办清单</li></ul></div>
+</div>
+<div class="note"><strong>关键事实：</strong><code>submit_plan(plan)</code> 接收的是一段独立文本，并不读取 <code>session.plan</code>。模型完全可以不调用 <code>update_plan</code>，直接提交计划。</div>
+
+<h2>2. 全景：计划模式只有两个状态，一次受控切换</h2>
+<div class="stateflow">
+  <div class="state normal"><b>normal</b><small>普通工具权限<br>副作用操作可请求确认</small></div>
+  <div><div class="arrow">→</div><div class="arrow-label">用户 /plan</div></div>
+  <div class="state plan"><b>plan</b><small>只读调查<br>拒绝所有非 SAFE 工具</small></div>
+  <div><div class="arrow">→</div><div class="arrow-label">submit_plan 获批</div></div>
+  <div class="state normal"><b>normal</b><small>回到普通权限<br>开始执行，但不自动放行</small></div>
+</div>
+<p>拒绝不会进入第三个状态：用户拒绝 <code>submit_plan</code> 时，工具函数不会执行，会话继续停留在 <code>plan</code>，模型根据意见修订后再次提交。</p>
+<pre><code>用户 /plan 任务
+  → enter_plan_mode()：mode = "plan"，任务加上计划模式提示
+  → run()：阅读、调查、更新待办、派出子 Agent
+  → submit_plan()：权限层展示计划全文并询问用户
+      ├─ n：函数不执行，仍为 plan；拒绝原因回到模型
+      └─ y：函数执行，mode = "normal"
+  → 同一个 run() 继续执行，后续写操作仍走普通权限检查</code></pre>
+
+<h2>3. 一次流程走到底：包含“拒绝后修订”的分支</h2>
+<p class="muted">推进到审批步骤后，分别试试拒绝与批准。模式切换、函数是否执行和主循环如何继续，都在同一条链上。</p>
+<div class="card">
+  <div class="controls"><button class="primary" id="next">下一步</button><button id="prev">上一步</button><button id="reset">重置</button><span class="step-label" id="counter"></span></div>
+  <div class="walk">
+    <div><h3 class="stage-title" id="stageTitle"></h3><p class="stage-text" id="stageText"></p><div id="approval" class="controls" hidden><button class="approve" id="approve">批准计划</button><button class="reject" id="reject">拒绝：修改范围</button></div><div class="trace" id="trace"></div></div>
+    <div class="events" id="events"></div>
+  </div>
+</div>
+
+<h2>4. 进入模式：提示词和权限状态同时设置，但职责不同</h2>
+<pre><code>def enter_plan_mode(session, task):
+    session.perms.mode = "plan"
+    return PLAN_MODE_PREFIX + task</code></pre>
+<table><tr><th>层面</th><th>内容</th><th>职责</th></tr>
+<tr><td>权限状态</td><td><code>mode = "plan"</code></td><td>真正阻止有副作用的工具</td></tr>
+<tr><td>提示词</td><td><code>PLAN_MODE_PREFIX</code></td><td>告诉模型先调查，想清楚后调用 <code>submit_plan</code></td></tr></table>
+<p><code>enter_plan_mode</code> 没有注册为工具。模型不能自己决定进入计划模式，因为这是用户给 Agent 施加的约束。终端交互和 Telegram 都识别 <code>/plan </code> 前缀。</p>
+
+<h2>5. 为什么“一直允许写文件”也会失效：看检查顺序</h2>
+<div class="gates">
+  <div class="gate"><b><span class="num">①</span> 硬规则</b>工作区越界、危险命令等，直接拒绝。</div><div class="arrow">→</div>
+  <div class="gate hot"><b><span class="num">②</span> 计划模式</b>非 SAFE 且不是 <code>submit_plan</code>，直接拒绝，不询问。</div><div class="arrow">→</div>
+  <div class="gate"><b><span class="num">③</span> 既有授权</b>检查 <code>always_allowed</code>；计划模式的写请求到不了这里。</div><div class="arrow">→</div>
+  <div class="gate"><b><span class="num">④</span> 人工确认</b>普通 CONFIRM 操作在这里询问；计划模式拒绝不会打扰用户。</div>
+</div>
+<pre><code>if self.mode == "plan" and risk is not Risk.SAFE and name != "submit_plan":
+    return Decision(False, "当前是计划模式，只能读和调查……")
+if risk is Risk.SAFE or name in self.always_allowed:
+    return Decision(True)
+return self._confirm(name, args)</code></pre>
+<div class="warn"><strong>顺序就是安全语义。</strong>计划模式检查放在 <code>always_allowed</code> 和人工确认之前，因此旧授权不能绕过它，用户也无法靠临时回答 y 放行一次计划外写入。</div>
+
+<h2>6. 审批如何发生：复用已有确认机制，不另造状态机</h2>
+<p><code>submit_plan</code> 登记为 <code>CONFIRM</code>，所以进入现有权限流程。<code>render_call()</code> 对计划全文进行缩进展示，而不是只显示模型摘要。</p>
+<div class="grid2">
+  <div class="card"><h3>用户拒绝</h3><p>权限层返回拒绝，<strong><code>submit_plan()</code> 根本不会执行</strong>。模式保持 <code>plan</code>，用户意见进入 tool 结果，模型修订后再次提交。</p></div>
+  <div class="card"><h3>用户批准</h3><p>权限检查通过后才进入函数。函数确认当前是 <code>plan</code>，然后设置 <code>mode = "normal"</code>，工具结果通知模型开始执行。</p></div>
+</div>
+<div class="note">批准后不需要重启任务或等待新一轮用户输入。当前 <code>run()</code> 继续运行，后续工具调用开始按 normal 模式处理。</div>
+
+<h2>7. 待办清单如何保持“最新可见”</h2>
+<div class="grid2">
+  <div><p>每次调用都传完整步骤列表。代码检查非空、步骤格式、合法状态，并限制最多一个 <code>in_progress</code>。</p><div class="todo-demo"><span class="done">[x] 阅读 scheduler.py</span><br><span class="doing">[→] 设计暂停与恢复语义</span><br>[ ] 提交计划给用户审批<br>[ ] 批准后修改实现<br>[ ] 补充测试并验证</div></div>
+  <div><p>同一份计划存在两个位置：</p><table><tr><th>位置</th><th>用途</th></tr><tr><td><code>session.plan</code></td><td>最新结构化步骤</td></tr><tr><td><code>messages</code> 中的 <code>[plan]</code></td><td>让后续模型请求看见</td></tr></table><p class="muted">旧 <code>[plan]</code> tool 消息会被替换为一句“已被后面的版本取代”，避免反复堆叠。</p></div>
+</div>
+<p>更新只修改历史 tool 消息的 <code>content</code>，不删除消息，也不改变 <code>tool_call_id</code>，所以 assistant 与 tool 的配对仍然完整。</p>
+
+<h2>8. 与 SubAgent 的接点：调查可以派生，审批不能下放</h2>
+<pre><code>sub.perms.mode = parent.perms.mode  # 子 Agent 继承只读约束
+# NEVER_FOR_SUB 中包含 "submit_plan"</code></pre>
+<p>如果主 Agent 在计划模式中派出 worker，子 Agent 即使工具清单里有 <code>write_file</code>，权限层仍会拒绝。这堵住了“通过 worker 绕过计划模式”的路径。</p>
+<table><tr><th>行为</th><th>主 Agent</th><th>子 Agent</th></tr><tr><td>读取、调查</td><td class="yes">允许</td><td class="yes">允许</td></tr><tr><td>更新自己的待办</td><td class="yes">允许，SAFE</td><td class="yes">允许，SAFE</td></tr><tr><td>有副作用的操作</td><td class="no">plan 中拒绝</td><td class="no">继承 plan，同样拒绝</td></tr><tr><td>提交最终计划</td><td class="yes">可以，需用户批准</td><td class="no">工具清单直接排除</td></tr></table>
+<div class="note">职责链因此是：<strong>子 Agent 贡献调查结论 → 主 Agent 汇总并提交 → 用户审批主 Agent 的最终方案。</strong></div>
+
+<h2>9. 批准计划 ≠ 批准后续所有操作</h2>
+<p>批准只做一次状态切换：<code>mode = "normal"</code>。它不会把计划中的文件加入白名单，也不会填充 <code>always_allowed</code>。</p>
+<table><tr><th>决策</th><th>实际含义</th></tr><tr><td>批准计划</td><td>允许 Agent 从调查阶段进入执行阶段</td></tr><tr><td>批准工具调用</td><td>允许某个具体写文件、执行命令等副作用操作</td></tr></table>
+<p>因此计划获批后，写文件仍可能要求确认，执行命令仍可能要求确认，危险命令仍被硬规则拒绝。</p>
+
+<h2>10. 真实边界：它保证什么，不保证什么</h2>
+<div class="grid4">
+  <div class="boundary"><b>不保证按计划执行</b><p>批准文本不会约束文件范围、步骤顺序或计划外工作。</p></div>
+  <div class="boundary"><b>不强制使用待办</b><p>“超过三步先写计划”只是工具描述中的建议。</p></div>
+  <div class="boundary"><b>状态不持久化</b><p>保存会话只写 messages；mode 和 session.plan 重启后不恢复。</p></div>
+  <div class="boundary"><b>依赖风险登记</b><p>实际有副作用的工具若错标 SAFE，计划模式也无法拦截。</p></div>
+</div>
+<ul>
+  <li><code>session.plan</code> 尚未接入上下文压缩，最新清单仍可能在摘要过程中丢失。</li>
+  <li>批准是一次性退出；执行中想再次审查，需要重新输入 <code>/plan</code>。</li>
+  <li>计划模式与 explore 都依据 <code>Risk.SAFE</code>；当前 <code>fetch_url</code> 是 CONFIRM，因此计划模式下也会被拒绝。</li>
+</ul>
+
+<div class="big-idea"><strong>最终记忆版本：</strong>用户用 <code>/plan</code> 切入代码强制的只读状态；Agent 调查后通过 <code>submit_plan</code> 复用人工确认；拒绝则留场修订，批准则切回 normal。后续操作仍受普通权限约束，而 <code>update_plan</code> 作为独立、可选的待办线索，帮助模型持续看见进度。</div>
+<p class="muted small">本页是代码结构讲解，不包含运行结果。依据：<code>planning.py</code>、<code>permissions.py</code>、<code>agent.py</code>、<code>bot.py</code>、<code>subagent.py</code> 与 <code>tests/test_planning.py</code>。</p>
+</main>
+<script>
+const base=[
+ {title:"① 用户进入计划模式",text:"终端或 Telegram 识别 /plan。enter_plan_mode 先把权限状态切为 plan，再给任务添加调查与提交提示。",trace:["agent.main() / bot","enter_plan_mode()","agent.run()"],events:[["mode","plan"],["prompt","先调查，批准后执行"],["决定权","用户，不是模型"]]},
+ {title:"② Agent 在只读边界内调查",text:"read_file 等 SAFE 工具正常执行。模型也可以 update_plan 或派子 Agent；子 Agent 会继承 plan 模式。",trace:["agent._loop()","handle_call(read_file)","perms.check → SAFE"],events:[["read_file","允许"],["update_plan","允许，SAFE"],["sub.mode","继承 plan"]]},
+ {title:"③ 副作用操作被直接拒绝",text:"即使此前一直允许 write_file，计划模式检查也先拦截。不会弹人工确认，拒绝原因返回模型。",trace:["agent._loop()","handle_call(write_file)","perms.check → 拒绝"],events:[["write_file","权限拒绝","bad"],["always_allowed","不能绕过"],["ask","未调用"]]},
+ {title:"④ 主 Agent 提交完整计划",text:"submit_plan 是 plan 模式下唯一放行的非 SAFE 工具。它是 CONFIRM，权限层先向用户展示计划全文。",trace:["agent._loop()","handle_call(submit_plan)","perms.check → 等待用户"],events:[["submit_plan","进入人工确认"],["展示","完整 plan 文本"],["mode","仍是 plan"]]}
+];
+const approved={title:"⑤ 批准：切回 normal，当前 run 继续",text:"权限通过后才执行 submit_plan。函数把 mode 改为 normal；工具结果通知模型执行，后续写操作仍走普通权限。",trace:["perms.check → 用户批准","submit_plan() 执行","agent._loop() 继续"],events:[["mode","normal","good"],["工具结果","用户批准了计划"],["后续写入","仍需普通权限"]]};
+const rejected={title:"⑤ 拒绝：函数不执行，留在 plan 修订",text:"权限层直接返回拒绝，submit_plan 函数没有运行。用户意见作为工具结果回到模型，可以修改方案后再次提交。",trace:["perms.check → 用户拒绝","submit_plan() 未执行","agent._loop() 继续修订"],events:[["mode","plan","bad"],["工具结果","用户拒绝：修改范围"],["下一步","修订后重新提交"]]};
+let stages=[...base,approved],index=0,decision="approve";
+const $=id=>document.getElementById(id);
+function render(){
+ const s=stages[index];$("counter").textContent=`${index+1} / ${stages.length}`;$("stageTitle").textContent=s.title;$("stageText").textContent=s.text;
+ $("trace").innerHTML=s.trace.map((x,i)=>`<div class="frame ${i===s.trace.length-1?"active":""}">${x}</div>`).join("");
+ $("events").innerHTML=s.events.map(([a,b,c])=>`<div class="event ${c||""}"><span>${a}</span><span>${b}</span></div>`).join("");
+ $("prev").disabled=index===0;$("next").disabled=index===stages.length-1;$("approval").hidden=index!==3;
+}
+$("next").onclick=()=>{if(index<stages.length-1){index++;render()}};
+$("prev").onclick=()=>{if(index>0){index--;render()}};
+$("reset").onclick=()=>{stages=[...base,approved];decision="approve";index=0;render()};
+$("approve").onclick=()=>{decision="approve";stages=[...base,approved];index=4;render()};
+$("reject").onclick=()=>{decision="reject";stages=[...base,rejected];index=4;render()};
+render();
+</script>
+</body>
+</html>
