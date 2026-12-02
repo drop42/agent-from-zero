@@ -117,10 +117,14 @@ docs/08-agent-mcp.md              # 教程原文（EP08：MCP）
 docs/08-agent-mcp-flow.html       # 单页交互讲解（EP08：MCP 客户端）
 docs/09-agent-subagents.md        # 教程原文（EP09：子 Agent）
 docs/09-agent-subagents-flow.html # 单页交互讲解（EP09：子 Agent）
+docs/09-agent-subagents-lifecycle.html # 生命周期讲解（EP09：子 Agent）
 docs/10-agent-planning.md         # 教程原文（EP10：计划）
 docs/10-agent-planning-flow.html  # 单页交互讲解（EP10：计划）
+docs/10-agent-planning-lifecycle.html # 生命周期讲解（EP10：计划）
 docs/11-agent-memory.md           # 教程原文（EP11：记忆）
 docs/11-agent-memory-flow.html    # 单页交互讲解（EP11：记忆）
+docs/11-agent-memory-lifecycle.html # 生命周期讲解（EP11：记忆）
+docs/code-map/agent-from-zero-onboarding/ # 架构代码地图（HTML + 全景/时序/流程 SVG + map-data）
 ```
 
 - 可直接导入的代码放在 `src/agent_from_zero/` 下，新增模块即新增文件；`src` 不需也不应加入 `sys.path` 手工处理。
